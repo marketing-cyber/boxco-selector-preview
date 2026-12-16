@@ -1,0 +1,81 @@
+{
+  "_about": "Plain-English help for the Boxco selector. Every entry names its PIM source. needs_confirmation=true entries are shown with a visible [DRAFT – to confirm] tag. Do not add claims about UV, chemicals, strength comparisons, fire ratings, standards or lifetime without a PIM source.",
+  "usage": {
+    "title": "Indoor or outdoor",
+    "text": "PIM lists this box for indoor or outdoor use. We are still checking what that listing means for each box, so if you are not sure, ask us and we can advise.",
+    "source": "PIM enclosure_usage (list: indoor / outdoor). Conflicts with the S/P/M/Q description text 'Ultraviolet Stabilizer is added to protect the enclosures for outdoor usage' (see data_issues.csv: indoor_outdoor_suspect).",
+    "needs_confirmation": true
+  },
+  "size": {
+    "title": "Outside size or mounting area?",
+    "text": "External size is the outside size of the box with the cover on. The space inside is smaller. The mounting plate size (M1 × M2) is the flat area inside you can fix parts to, so it is the easiest 'will it fit?' check.",
+    "source": "Datasheet table rows 'Size W × L × H (cover included)' and 'Mounting plate dimension M1 × M2' (datasheet.table.groups[].rows[])",
+    "needs_confirmation": false
+  },
+  "external_size": {
+    "title": "External size",
+    "text": "The outside size with the cover on, as listed in the datasheet. Internal space is smaller – check the mounting plate size or the datasheet.",
+    "source": "Datasheet label 'Size W × L × H (cover included)'; PIM attributes length / width / height",
+    "needs_confirmation": false
+  },
+  "mounting_plate": {
+    "title": "Mounting plate (M1 × M2)",
+    "text": "The flat plate inside the box that you fix DIN rail or components to. Its size is the usable mounting area. Plates are sold separately unless the model says 'with plate'.",
+    "source": "Datasheet row 'Mounting plate dimension M1 × M2'; description feature 'Pre-molded Mounting Screw Nuts – You can easily fix DIN RAIL or other equipment'; Q 'Hinge Type with Plate' description 'Mounting Plate comes with the box free of charge'",
+    "needs_confirmation": false
+  },
+  "closure": {
+    "title": "Screw lid or hinge and latch",
+    "text": "S and M series have a screw-fixed cover; the datasheet says the screw thread is moulded into the base for strength. P series has a moulded hinge with a draw latch, with stainless steel hinge pins and main latch parts, and PIM says the cover and base are easy to separate. Q series has a plastic hinge and latch.",
+    "source": "name suffix ('Screw Type', 'Molded Hinge and Latch Type', 'Plastic Hinge and Latch Type', 'Hinge Type with Plate'); datasheet.overview.features of S, M, P and Q records",
+    "needs_confirmation": false
+  },
+  "closure_q": {
+    "title": "Q series",
+    "text": "Q series uses a plastic hinge and latch. PIM describes the 'Hinge Type with Plate' models as 'our most economic hinge series', and says the mounting plate comes with the box.",
+    "source": "description of the 18 BC-AGQ-…G records ('Boxco Q-series is our most economic hinge series', 'Mounting Plate comes with the box free of charge'); datasheet.overview.features 'include plastic latch and plastic hinge'. The 16 BC-ATQ records do not carry the 'most economic' sentence.",
+    "needs_confirmation": false
+  },
+  "closure_reasoning": {
+    "title": "Which lid for how often you open it",
+    "text": "A hinged lid can suit a box you open often; a screw lid suits a box you install and rarely open.",
+    "source": "Wellforces reasoning, not PIM data",
+    "needs_confirmation": true
+  },
+  "cover": {
+    "title": "Grey or transparent cover",
+    "text": "A transparent cover lets you see indicators, meters or displays inside without opening the box. Grey is a solid cover.",
+    "source": "PIM faq text (e.g. BC-CTS-152513: 'The transparent cover is useful when you need to visually check indicators, displays, or component status without opening the enclosure'); colour_cover",
+    "needs_confirmation": false
+  },
+  "material": {
+    "title": "ABS or Polycarbonate (PC)",
+    "text": "ABS boxes list an operating temperature of -40 to +70 °C; a few other Boxco ABS boxes list +85 or +86 °C, so check the value shown for each box. Polycarbonate (PC) boxes list -40 to +110 °C. Both are listed with an IK08 impact rating.",
+    "source": "PIM material, temperature_operating_min / _max (main selector: all 293 ABS = -40~70, all 259 PC = -40~110; the 14 ABS boxes at +85/+86 are push button / terminal / dual door boxes); datasheet row 'IK rating' (IK08 on 550 of 552 main boxes, 2 without a datasheet table)",
+    "needs_confirmation": false
+  },
+  "material_pc_usage": {
+    "title": "PC and outdoor listing",
+    "text": "Every Polycarbonate (PC) box is listed in PIM for outdoor use.",
+    "source": "PIM enclosure_usage = outdoor on all 259 PC boxes",
+    "needs_confirmation": false
+  },
+  "m_series": {
+    "title": "M series",
+    "text": "The centre of the M series cover is slightly recessed, designed for fitting a membrane keypad.",
+    "source": "datasheet.overview.features of boxco_m records ('designed to make center surface of the cover slightly lower'); description 'Used for mounting membrane keypad'",
+    "needs_confirmation": false
+  },
+  "temperature": {
+    "title": "Operating temperature",
+    "text": "The temperature range PIM lists for each box. 'Above +70 °C' keeps only boxes whose listed maximum is higher than +70 °C.",
+    "source": "PIM temperature_operating_min / temperature_operating_max",
+    "needs_confirmation": false
+  },
+  "ik": {
+    "title": "IK rating",
+    "text": "The impact rating listed in the box datasheet.",
+    "source": "datasheet row 'IK rating'",
+    "needs_confirmation": false
+  }
+}

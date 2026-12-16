@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en-NZ">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Boxco Waterproof Enclosure Selector (DRAFT) – Wellforces</title>
+<link rel="stylesheet" href="styles.css">
+<style>/* preview wrapper only – not part of the embeddable block */ body { margin: 0; background: #fff; }</style>
+</head>
+<body>
+<div class="boxco-selector" id="boxco-selector">
+  <div class="bs-ribbon" role="note">DRAFT – not published</div>
+
+  <header class="bs-header">
+    <div class="bs-header-bar">
+      <img class="bs-logo" src="assets/WF_Logo_Horizontal-White.svg" alt="Wellforces" width="200" height="40">
+      <h1>Boxco Waterproof Enclosure Selector</h1>
+    </div>
+    <p class="bs-subtitle">Find the right Boxco plastic enclosure by size, lid, cover and material – then download the datasheet or ask us.</p>
+  </header>
+
+  <main class="bs-main">
+    <!-- 2. Entry points -->
+    <section class="bs-entry" aria-label="How would you like to start?">
+      <button type="button" class="bs-entry-card" id="bs-go-filters">
+        <span class="bs-entry-title">I know what I need</span>
+        <span class="bs-entry-text">Go straight to the filters and the results table.</span>
+      </button>
+      <button type="button" class="bs-entry-card bs-entry-card--guided" id="bs-go-wizard" aria-controls="bs-wizard" aria-expanded="false">
+        <span class="bs-entry-title">Not sure? Help me choose</span>
+        <span class="bs-entry-text">Answer five quick questions and we'll recommend a box.</span>
+      </button>
+    </section>
+
+    <!-- 4. Guided mode -->
+    <section class="bs-wizard" id="bs-wizard" hidden aria-labelledby="bs-wizard-title">
+      <div class="bs-wizard-head">
+        <h2 id="bs-wizard-title">Help me choose</h2>
+        <button type="button" class="bs-link-btn" id="bs-wizard-close">Close</button>
+      </div>
+      <div class="bs-progress" aria-live="polite">
+        <div class="bs-progress-text" id="bs-progress-text"></div>
+        <div class="bs-progress-bar"><span id="bs-progress-fill"></span></div>
+      </div>
+      <div class="bs-wizard-questions" id="bs-wizard-questions"></div>
+      <div class="bs-wizard-actions">
+        <button type="button" class="bs-btn bs-btn--primary" id="bs-wizard-finish">See what we recommend</button>
+      </div>
+      <div class="bs-wizard-result" id="bs-wizard-result" hidden tabindex="-1"></div>
+    </section>
+
+    <!-- 3. Filters -->
+    <section class="bs-filters" id="bs-filters" aria-labelledby="bs-filters-title">
+      <div class="bs-section-head">
+        <h2 id="bs-filters-title">Filter Boxco enclosures</h2>
+        <button type="button" class="bs-link-btn" id="bs-clear-all">Clear all</button>
+      </div>
+      <div class="bs-steps" id="bs-steps"></div>
+      <div class="bs-active" id="bs-active" aria-live="polite"></div>
+    </section>
+
+    <!-- 5. Recommendation -->
+    <section class="bs-reco" id="bs-reco" aria-live="polite" aria-label="Recommendation"></section>
+
+    <!-- 6. Results -->
+    <section class="bs-results" id="bs-results" aria-labelledby="bs-results-title">
+      <div class="bs-section-head">
+        <h2 id="bs-results-title">Matching enclosures <span class="bs-count" id="bs-count"></span></h2>
+        <label class="bs-sort-mobile">Sort by
+          <select id="bs-sort-select">
+            <option value="volume:1">Size (smallest first)</option>
+            <option value="volume:-1">Size (largest first)</option>
+            <option value="plate:1">Mounting plate (smallest first)</option>
+            <option value="sku:1">SKU (A–Z)</option>
+            <option value="temp:-1">Max. temperature (highest first)</option>
+          </select>
+        </label>
+      </div>
+      <p class="bs-note">External dimensions with cover. Internal space is smaller – check the mounting plate size or the datasheet.</p>
+      <div class="bs-table-wrap">
+        <table class="bs-table" id="bs-table">
+          <thead><tr id="bs-thead-row"></tr></thead>
+          <tbody id="bs-tbody"></tbody>
+        </table>
+      </div>
+      <div class="bs-more" id="bs-more"></div>
+    </section>
+
+    <!-- 7. Accessories -->
+    <section class="bs-acc" id="bs-acc" aria-labelledby="bs-acc-title"></section>
+
+    <!-- Speciality boxes -->
+    <details class="bs-other" id="bs-other">
+      <summary><span id="bs-other-title">Other Boxco boxes</span></summary>
+      <div id="bs-other-body"></div>
+    </details>
+
+    <!-- 8. Ask us -->
+    <section class="bs-ask" id="bs-ask" aria-labelledby="bs-ask-title"></section>
+  </main>
+
+  <!-- 9. Footer (GUIDE-16) -->
+  <footer class="bs-footer">
+    <img class="bs-footer-logo" src="assets/WF_Logo_Horizontal-Full.svg" alt="Wellforces" width="150" height="30">
+    <p>For any inquiries, please contact us at <a href="mailto:contact@wellforces.co.nz">contact@wellforces.co.nz</a> or visit <a href="https://wellforces.co.nz">wellforces.co.nz</a>.</p>
+    <p class="bs-footer-meta" id="bs-meta"></p>
+  </footer>
+
+  <!-- 6. Compare bar -->
+  <div class="bs-comparebar" id="bs-comparebar" hidden role="region" aria-label="Selected enclosures"></div>
+
+  <!-- Compare view -->
+  <div class="bs-modal" id="bs-compare" hidden>
+    <div class="bs-modal-box" role="dialog" aria-modal="true" aria-labelledby="bs-compare-title" tabindex="-1">
+      <div class="bs-modal-head">
+        <h2 id="bs-compare-title">Compare enclosures</h2>
+        <button type="button" class="bs-btn bs-btn--ghost" id="bs-compare-close">Close</button>
+      </div>
+      <div id="bs-compare-body"></div>
+    </div>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
