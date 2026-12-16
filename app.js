@@ -14,6 +14,31 @@
   var MATERIAL_LABEL = { abs: "ABS", pc: "Polycarbonate" };
   var CLOSURE_LABEL = { screw: "Screw lid", hinge: "Hinged lid" };
 
+  // Series facts (verified, Mackenzie approved 2026-12-17). Max 3 per card.
+  // "range" = long-side size range, computed from the data.
+  var SERIES_FACTS = {
+    boxco_s: [["i-screws", "4 corner screws"], ["i-ruler", "range"]],
+    boxco_m: [["i-keypad", "Recessed lid for membrane keypad"], ["i-screw", "Screw lid"], ["i-ruler", "range"]],
+    boxco_p: [["i-latch", "Hinge, stainless steel latches"], ["i-roof", "Rain roof"], ["i-ruler", "range"]],
+    boxco_q: [["i-latch", "Plastic hinge and latch"], ["i-plate", "Mounting plate with grey lid"], ["i-material", "ABS only"]]
+  };
+  // Screw lid vs hinged lid explanation (no sealing, security or rating claims).
+  var LID_EXPLAIN = [
+    { v: "screw", title: "Screw lid", icon: "i-screws", use: ["i-cal", "For boxes opened rarely"],
+      points: [["i-screw", "Fixed by 4 screws"], ["i-lid", "No moving parts"]] },
+    { v: "hinge", title: "Hinged lid", icon: "i-hinge", use: ["i-repeat", "For boxes opened often"],
+      points: [["i-lid-open", "Opens without tools"], ["i-link", "Lid stays attached"]] }
+  ];
+  // Material facts (match temp_max in the data: ABS 70, Polycarbonate 110).
+  var MATERIAL_FACTS = {
+    abs: [["i-thermo", "Up to 70&nbsp;°C"]],
+    pc: [["i-thermo", "Up to 110&nbsp;°C"], ["i-flame", "Flame-retardant"]]
+  };
+  // Lid description: one label per mechanism, never the raw closure_detail strings
+  // (grey and clear Q boxes have the same hinge and latch).
+  function lidType(b) { return CLOSURE_LABEL[b.closure]; }
+  function hasPlate(b) { return b.series === "boxco_q" && b.cover === "grey"; }
+
   // Wellforces starting suggestions, to confirm.
   // A scene only SUGGESTS a series and a size band; it never hides products
   // and makes no indoor/outdoor or rating claim.
@@ -188,9 +213,22 @@
         photo(si.rep, "Boxco " + si.label + " enclosure", true) +
         '<h3>' + esc(si.label) + '</h3>' +
         '<ul class="bx-facts">' +
-        '<li>' + icon(si.closure === "hinge" ? "i-hinge" : "i-screw") + CLOSURE_LABEL[si.closure] + '</li>' +
-        '<li>' + icon("i-ruler") + si.minLong + '–' + si.maxLong + ' mm</li>' +
+        SERIES_FACTS[s].map(function (f) {
+          return '<li>' + icon(f[0]) + '<span>' + (f[1] === "range" ? si.minLong + '–' + si.maxLong + ' mm' : esc(f[1])) + '</span></li>';
+        }).join("") +
         '</ul></button>';
+    }).join("");
+  }
+  function renderLidExplain() {
+    $("bx-lid-explain").innerHTML = LID_EXPLAIN.map(function (c) {
+      return '<button type="button" class="bx-lx" data-closure-card="' + c.v + '" aria-pressed="' + (state.closure === c.v) + '">' +
+        '<span class="bx-lx-icon">' + icon(c.icon) + '</span>' +
+        '<span class="bx-lx-body">' +
+        '<span class="bx-lx-title">' + c.title + '</span>' +
+        '<span class="bx-lx-use">' + icon(c.use[0]) + c.use[1] + '</span>' +
+        '<span class="bx-lx-points">' + c.points.map(function (p) {
+          return '<span>' + icon(p[0]) + p[1] + '</span>';
+        }).join("") + '</span></span></button>';
     }).join("");
   }
 
@@ -258,6 +296,9 @@
       var ok = has(list, "material", m);
       return '<button type="button" role="radio" aria-checked="' + (state.material === m) + '" data-material="' + m + '"' + (ok ? "" : " disabled") + '>' + MATERIAL_LABEL[m] + '</button>';
     }).join("");
+    $("bx-material-facts").innerHTML = MATERIAL_FACTS[state.material].map(function (f) {
+      return '<li>' + icon(f[0]) + '<span>' + f[1] + '</span></li>';
+    }).join("");
     renderBoxSvg();
   }
 
@@ -267,7 +308,8 @@
       "SKU: " + b.sku + "\n" +
       "Series: " + b.series_label + "\n" +
       "Size: " + dimsText(b.dims) + " mm\n" +
-      "Lid: " + LID_LABEL[b.cover] + ", " + CLOSURE_LABEL[b.closure] + "\n" +
+      "Lid: " + LID_LABEL[b.cover] + ", " + lidType(b) + "\n" +
+      (hasPlate(b) ? "Mounting plate included\n" : "") +
       "Material: " + MATERIAL_LABEL[b.material] + "\n\n";
     return "mailto:" + CONTACT + "?subject=" + encodeURIComponent("Boxco enquiry: " + b.sku) + "&body=" + encodeURIComponent(body);
   }
@@ -287,9 +329,10 @@
       '<p class="bx-hero-dims">' + dimsText(b.dims) + ' <small>mm</small></p>' +
       '<p class="bx-hero-sku">' + esc(b.sku) + '</p>' +
       '<div class="bx-tags">' +
-      '<span class="bx-tag">' + icon(b.closure === "hinge" ? "i-hinge" : "i-screw") + CLOSURE_LABEL[b.closure] + '</span>' +
+      '<span class="bx-tag">' + icon(b.closure === "hinge" ? "i-hinge" : "i-screw") + lidType(b) + '</span>' +
       '<span class="bx-tag"><span class="bx-swatch ' + (b.cover === "grey" ? "bx-swatch-grey" : "bx-swatch-clear") + '" aria-hidden="true"></span>' + LID_LABEL[b.cover] + '</span>' +
       '<span class="bx-tag">' + icon("i-material") + MATERIAL_LABEL[b.material] + '</span>' +
+      (hasPlate(b) ? '<span class="bx-tag">' + icon("i-plate") + 'Mounting plate included</span>' : "") +
       '</div>' +
       '<div class="bx-actions">' +
       (b.datasheet ? '<a class="bx-btn" id="bx-datasheet" href="' + esc(b.datasheet) + '" target="_blank" rel="noopener">' + icon("i-download") + 'Datasheet</a>' : "") +
@@ -339,8 +382,10 @@
       ["Size", function (b) { return dimsText(b.dims) + " mm"; }],
       ["Lid colour", function (b) { return LID_LABEL[b.cover]; }],
       ["Material", function (b) { return MATERIAL_LABEL[b.material]; }],
-      ["Lid type", function (b) { return CLOSURE_LABEL[b.closure]; }]
+      ["Lid type", function (b) { return lidType(b); }]
     ];
+    // only when a grey Q box is compared, so the table stays short otherwise
+    if (items.some(hasPlate)) rows.push(["Mounting plate", function (b) { return hasPlate(b) ? "Included" : "–"; }]);
     var html = '<div class="bx-cmp-grid" style="grid-template-columns:repeat(' + items.length + ',minmax(0,1fr))">';
     items.forEach(function (b) {
       html += '<div class="bx-cmp-col-head">' + photo(b, "Boxco " + b.sku, true) +
@@ -468,12 +513,20 @@
   /* ---------- actions ---------- */
   function renderAll() {
     normalize();
-    renderScenes(); renderClosure(); renderSeries(); renderSize(); renderResult(); renderTray();
+    renderScenes(); renderClosure(); renderLidExplain(); renderSeries(); renderSize(); renderResult(); renderTray();
   }
   function setSeries(s, keepVolume) {
     var vol = currentSize().volume;
     state.series = s;
     state.sizeIndex = keepVolume ? closestSizeIndex(s, vol) : bandIndex("medium", seriesInfo[s].sizes.length);
+  }
+  function setClosure(v) {
+    state.closure = v;
+    if (v !== "any" && info().closure !== v) {
+      var first = SERIES_ORDER.filter(function (s) { return seriesInfo[s].closure === v; })[0];
+      setSeries(first, true);
+    }
+    renderAll();
   }
   function chooseScene(k) {
     var sug = SCENE_SUGGESTIONS[k];
@@ -502,13 +555,14 @@
         if (!again) setTimeout(function () { scrollToId("bx-size"); }, 120);
         return;
       }
-      if (d.closure) {
-        state.closure = d.closure;
-        if (d.closure !== "any" && info().closure !== d.closure) {
-          var first = SERIES_ORDER.filter(function (s) { return seriesInfo[s].closure === d.closure; })[0];
-          setSeries(first, true);
-        }
-        return renderAll();
+      if (d.closure) return setClosure(d.closure);
+      // explanation card: same as the segmented control; clicking the active card again shows all
+      if (d.closureCard) {
+        var card = d.closureCard, hadFocus = document.activeElement === t;
+        setClosure(state.closure === card ? "any" : card);
+        // renderAll() rebuilt the cards via innerHTML: put keyboard focus back on the same card
+        if (hadFocus) { var nc = ROOT.querySelector('[data-closure-card="' + card + '"]'); if (nc) nc.focus({ preventScroll: true }); }
+        return;
       }
       if (d.band) { state.sizeIndex = bandIndex(d.band, info().sizes.length); return renderAll(); }
       if (d.lid) {
