@@ -1,845 +1,584 @@
-/* Boxco Waterproof Enclosure Selector – DRAFT
-   Plain vanilla JS, no build step, no external CDNs. Loads (relative paths):
-     data/boxco_snapshot.json  (built by build_snapshot.py from the PIM, read-only)
-     help_copy.json            (help text, each entry with source + needs_confirmation)
-     guided_presets.json       (wizard answers/presets, each with source + needs_confirmation)
-   Recommendation rule (also in README.md):
-     1. among the current matches, pick the smallest external volume (L × W × H) – every match already
-        meets every size the visitor entered;
-     2. tie: prefer the closure that matches the visitor's closure answer (filter or wizard),
-     3. then grey over transparent unless transparent was chosen,
-     4. then SKU A–Z (deterministic).
-*/
+/* Boxco enclosure selector, design C ("Start from your job").
+   Plain vanilla JS. Only data source: data/boxco_snapshot.json (group == "main"). */
 (function () {
   "use strict";
 
-  // TODO (open question): confirm the enquiry target – email, a Shopify form or a quote cart.
-  // Placeholder: mailto to contact@wellforces.co.nz, pre-filled with answers, sizes and ticked SKUs.
-  var ENQUIRY_EMAIL = "contact@wellforces.co.nz";
-  var PAGE_SIZE = 25;
-  var MAX_COMPARE = 3;
-  var DRAFT_TAG = "[DRAFT – to confirm]";
+  var ROOT = document.getElementById("boxco-selector");
+  var DATA_URL = "data/boxco_snapshot.json";
+  var CONTACT = "contact@wellforces.co.nz";
 
-  var root = document.getElementById("boxco-selector");
-  if (!root) return;
-  var $ = function (sel) { return root.querySelector(sel); };
-  var mqMobile = window.matchMedia("(max-width: 820px)");
+  var SERIES_ORDER = ["boxco_s", "boxco_m", "boxco_p", "boxco_q"];
+  var BANDS = ["small", "medium", "large"];
+  var BAND_LABEL = { small: "Small", medium: "Medium", large: "Large" };
+  var LID_LABEL = { grey: "Grey lid", transparent: "Clear lid" };
+  var MATERIAL_LABEL = { abs: "ABS", pc: "Polycarbonate" };
+  var CLOSURE_LABEL = { screw: "Screw lid", hinge: "Hinged lid" };
 
-  var DATA = null, HELP = {}, PRESETS = {};
-  var MAIN = [], OTHER = [], BY_SKU = {};
-
-  var state = {
-    usage: null, closure: null, cover: null, material: null, hot: false,
-    sizeMode: "plate", L: null, W: null, H: null,
-    sort: { key: "volume", dir: 1 },
-    shown: PAGE_SIZE,
-    ticked: [],
-    wizTicks: [],            // SKUs the wizard ticked itself (ticks the visitor made by hand are never in here)
-    unticked: [],            // SKUs the visitor unticked by hand: wizard refreshes do not tick them again
-    focusSku: null,          // box whose accessories are shown (last ticked), else the recommendation
-    wiz: { where: null, inside: null, open: null, see: null, temp: null, step: 0, done: false }
+  // Wellforces starting suggestions, to confirm.
+  // A scene only SUGGESTS a series and a size band; it never hides products
+  // and makes no indoor/outdoor or rating claim.
+  var SCENE_SUGGESTIONS = {
+    solar:    { label: "Solar",           img: "assets/scenes/scene_solar.jpg",    series: "boxco_p", band: "large"  },
+    farm:     { label: "Farm and pumps",  img: "assets/scenes/scene_farm.jpg",     series: "boxco_p", band: "medium" },
+    security: { label: "Security",        img: "assets/scenes/scene_security.jpg", series: "boxco_s", band: "small"  },
+    pool:     { label: "Pool",            img: "assets/scenes/scene_pool.jpg",     series: "boxco_m", band: "medium" },
+    machines: { label: "Machines",        img: "assets/scenes/scene_factory.jpg",  series: "boxco_p", band: "large"  },
+    garden:   { label: "Garden lighting", img: "assets/scenes/scene_garden.jpg",   series: "boxco_s", band: "small"  },
+    indoors:  { label: "Indoors",         img: "assets/scenes/scene_indoor.jpg",   series: "boxco_s", band: "medium" },
+    outdoors: { label: "Outdoors",        img: "assets/scenes/scene_outdoor.jpg",  series: "boxco_p", band: "medium" }
   };
 
-  // ------------------------------------------------------------------ helpers
-  function esc(s) {
-    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
-      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
-    });
-  }
-  function dash(v) { return v === null || v === undefined || v === "" ? "-" : v; }
-  function fmtSize(b) { return b.footprint ? b.footprint[0] + " × " + b.footprint[1] + " × " + b.height + " mm" : "-"; }
-  function fmtPlate(b) { return b.plate ? b.plate[0] + " × " + b.plate[1] + " mm" : "-"; }
-  function fmtTemp(b) {
-    if (b.temp_min == null || b.temp_max == null) return "-";
-    return b.temp_min + " to +" + b.temp_max + " °C";
-  }
-  function closureLabel(b) { return b.closure === "screw" ? "Screw lid" : b.closure === "hinge" ? "Hinge and latch" : "-"; }
-  function closureCell(b) {
-    if (b.closure === "screw") return "Screw lid";
-    if (b.closure === "hinge") return b.closure_detail && b.closure_detail.indexOf("plate included") !== -1
-      ? "Hinged (plate included)" : "Hinge and latch";
-    return "-";
-  }
-  function usageLabel(b) { return (b.usage && b.usage.length) ? b.usage.map(cap).join(", ") : "-"; }
-  function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
-  function num(v) { var n = parseFloat(v); return isFinite(n) && n > 0 ? Math.round(n) : null; }
-  function photo(url, alt, cls) {
-    if (!url) return '<span class="bs-photo bs-photo--none ' + (cls || "") + '" role="img" aria-label="No photo available">No photo</span>';
-    return '<img class="bs-photo ' + (cls || "") + '" src="' + esc(url) + '" alt="' + esc(alt) + '" loading="lazy" decoding="async">';
-  }
-  function draftTag(entry) { return entry && entry.needs_confirmation ? ' <span class="bs-draft">' + DRAFT_TAG + "</span>" : ""; }
-  function helpHTML(keys) {
-    return keys.map(function (k) {
-      var h = HELP[k]; if (!h) return "";
-      return "<h4>" + esc(h.title) + draftTag(h) + "</h4><p>" + esc(h.text) + "</p>";
-    }).join("");
-  }
+  // Wellforces reasoning, to confirm.
+  // a) contents -> size band; b) how often opened -> lid type -> series (picked by size band);
+  // c) lid colour; d) material. "any" keeps the current choice.
+  var GUIDED = {
+    contentsToBand: { parts: "small", din: "medium", panel: "large" },
+    seriesFor: {
+      screw: { small: "boxco_s", medium: "boxco_m", large: "boxco_s" },  // M tops out at 255 mm, S goes to 560 mm
+      hinge: { small: "boxco_p", medium: "boxco_q", large: "boxco_p" }   // Q is ABS only: Polycarbonate falls back to P
+    },
+    polycarbonateFallback: { boxco_q: "boxco_p" }
+  };
 
-  // ------------------------------------------------------------------ matching
-  function sizeEntered(st) { return !!(st.L || st.W || st.H); }
-  function fitsSize(b, st) {
-    if (!sizeEntered(st)) return true;
-    if (!b.size_ok) return false;                 // "size to confirm": never matched by size
-    var fp = [st.L, st.W].filter(Boolean).sort(function (a, c) { return a - c; });
-    if (fp.length) {
-      var box = st.sizeMode === "plate" ? b.plate_sorted : b.footprint;
-      if (!box) return false;
-      if (fp.length === 2) { if (box[0] < fp[0] || box[1] < fp[1]) return false; }
-      else if (box[1] < fp[0]) return false;      // one number: it must fit along the longer side
-    }
-    if (st.H && (b.height == null || b.height < st.H)) return false;  // height is always external height
-    return true;
-  }
-  function matches(b, st, skip) {
-    if (skip !== "usage" && st.usage && (b.usage || []).indexOf(st.usage) === -1) return false;
-    if (skip !== "closure" && st.closure && b.closure !== st.closure) return false;
-    if (skip !== "cover" && st.cover && b.cover !== st.cover) return false;
-    if (skip !== "material" && st.material && b.material !== st.material) return false;
-    if (skip !== "hot" && st.hot && !(b.temp_max > 70)) return false;
-    if (skip !== "size" && !fitsSize(b, st)) return false;
-    return true;
-  }
-  function results() { return MAIN.filter(function (b) { return matches(b, state); }); }
+  var state = {
+    scene: null,
+    series: "boxco_s",
+    sizeIndex: 0,
+    lid: "grey",
+    material: "abs",
+    closure: "any",
+    pickedSku: null,   // SKU chosen in "Matching boxes"; kept while it matches series + size + lid + material
+    compare: []
+  };
 
-  function sortVal(b, key) {
-    switch (key) {
-      case "volume": return b.volume == null ? Infinity : b.volume;
-      case "plate": return b.plate ? b.plate[0] * b.plate[1] : Infinity;
-      case "sku": return b.sku;
-      case "series": return b.series_label + " " + String(1e12 + (b.volume || 0));
-      case "material": return b.material_label;
-      case "cover": return b.cover_label;
-      case "closure": return closureCell(b);
-      case "temp": return b.temp_max == null ? -Infinity : b.temp_max;
-      default: return 0;
-    }
-  }
-  function sorted(list) {
-    var k = state.sort.key, d = state.sort.dir;
-    return list.slice().sort(function (a, b) {
-      var x = sortVal(a, k), y = sortVal(b, k);
-      if (x < y) return -d; if (x > y) return d;
-      return (a.volume || 0) - (b.volume || 0) || (a.sku < b.sku ? -1 : 1);
-    });
-  }
+  var boxes = [], bySku = {}, seriesInfo = {};
 
-  // ------------------------------------------------------------------ recommendation
-  function wantedClosure() {
-    if (state.closure) return state.closure;
-    if (state.wiz.open === "often") return "hinge";
-    if (state.wiz.open === "rarely") return "screw";
-    return null;
+  /* ---------- helpers ---------- */
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function icon(id, cls) { return '<svg class="bx-i' + (cls ? " " + cls : "") + '" aria-hidden="true"><use href="#' + id + '"/></svg>'; }
+  function dimsKey(d) { return d.join("x"); }
+  function dimsText(d) { return d[0] + " × " + d[1] + " × " + d[2]; }
+  function photo(box, alt, eager, noPill) {
+    var range = !noPill && isRangePhoto(box);
+    return '<div class="bx-photo"><img src="' + esc(box.image) + '" alt="' + esc(alt || ("Boxco " + box.sku)) + (range ? " (range photo)" : "") + '"' +
+      (eager ? "" : ' loading="lazy"') + ' decoding="async">' +
+      (range ? '<span class="bx-range-pill" aria-hidden="true">Range photo</span>' : "") + '</div>';
   }
-  // The recommendation ordering (rule above). Independent of the results-table sort, so the wizard's
-  // top 3 and the recommended pick always follow it.
-  function recoRanked(list) {
-    var wc = wantedClosure();
-    var pref = state.cover === "transparent" || state.wiz.see === "yes" ? "transparent" : "grey";
-    function vol(b) { return b.volume == null ? Infinity : b.volume; }
-    return list.slice().sort(function (a, b) {
-      if (vol(a) !== vol(b)) return vol(a) < vol(b) ? -1 : 1;
-      var ca = wc && a.closure === wc ? 0 : 1, cb = wc && b.closure === wc ? 0 : 1;
-      if (ca !== cb) return ca - cb;
-      var ga = a.cover === pref ? 0 : 1, gb = b.cover === pref ? 0 : 1;
-      if (ga !== gb) return ga - gb;
-      return a.sku < b.sku ? -1 : a.sku > b.sku ? 1 : 0;
-    });
+  function scrollToId(id) {
+    var el = $(id); if (!el) return;
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
   }
-  function recommend(list) {
-    if (!list.length || !sizeEntered(state)) return null;
-    return recoRanked(list)[0];
-  }
-  function recoReason(b) {
-    var fp = [state.L, state.W].filter(Boolean);
-    var parts = [];
-    if (fp.length) parts.push(fp.join(" × ") + " mm " + (state.sizeMode === "plate" ? "mounting area" : "outside size"));
-    if (state.H) parts.push(state.H + " mm height");
-    var s = "Smallest box that fits your " + parts.join(" and ");
-    if (b.closure === "hinge" && state.wiz.open === "often") s += ", with a hinged lid for frequent access";
-    else if (b.closure === "hinge" && state.closure === "hinge") s += ", with a hinge and latch lid";
-    else if (b.closure === "screw" && (state.closure === "screw" || state.wiz.open === "rarely")) s += ", with a screw lid";
-    if (state.hot) s += ", listed up to +" + b.temp_max + " °C";
-    return s + ".";
-  }
-  function siblings(b) {
-    var fam = MAIN.filter(function (x) {
-      return x.size_ok && x.series === b.series && x.cover === b.cover && x.material === b.material &&
-        x.closure_detail === b.closure_detail && x.volume != null;
-    }).sort(function (x, y) { return x.volume - y.volume || (x.sku < y.sku ? -1 : 1); });
-    // "up" = the smallest box that is at least as big in every direction; "down" = the largest that is
-    // no bigger in any direction (so a box with more volume but a narrower footprint is not called "up").
-    function geq(x, y) { return x.footprint[0] >= y.footprint[0] && x.footprint[1] >= y.footprint[1] && x.height >= y.height; }
-    var up = null, down = null;
-    fam.forEach(function (x) {
-      if (x.volume > b.volume && geq(x, b) && !up) up = x;
-      if (x.volume < b.volume && geq(b, x)) down = x;
-    });
-    return { up: up, down: down };
-  }
+  function skuRank(a, b) { return a.sku.length - b.sku.length || (a.sku < b.sku ? -1 : 1); }
 
-  // ------------------------------------------------------------------ filters UI
-  var FILTERS = [
-    { key: "usage", q: "Where will it be installed?", help: ["usage"], draft: true,
-      opts: [["indoor", "Indoor"], ["outdoor", "Outdoor"]] },
-    { key: "size", q: "What size do you need?", help: ["size", "mounting_plate"] },
-    { key: "closure", q: "How should the lid close?", help: ["closure", "closure_q", "m_series"],
-      opts: [["screw", "Screw lid"], ["hinge", "Hinge and latch"]] },
-    { key: "cover", q: "Cover", help: ["cover"], opts: [["grey", "Grey (solid)"], ["transparent", "Transparent"]] },
-    { key: "material", q: "Material", help: ["material", "material_pc_usage", "temperature"],
-      opts: [["abs", "ABS"], ["pc", "Polycarbonate (PC)"]] }
-  ];
-
-  function buildSteps() {
-    var html = FILTERS.map(function (f, i) {
-      var body;
-      if (f.key === "size") {
-        body =
-          '<fieldset class="bs-mode"><legend>My numbers are:</legend>' +
-          chip("bs-mode", "plate", "Space I need inside (mounting area)", state.sizeMode === "plate") +
-          chip("bs-mode", "outside", "Outside size of box", state.sizeMode === "outside") +
-          "</fieldset>" +
-          '<div class="bs-dims">' +
-          dimInput("L", "Length", "mm") + dimInput("W", "Width", "mm") + dimInput("H", "Height (outside)", "mm") +
-          "</div>" +
-          '<p class="bs-size-count" id="bs-size-count"></p>' +
-          '<p class="bs-size-count">All three are optional. Length and width can be in any order.</p>';
-      } else {
-        body = '<fieldset class="bs-options"><legend>' + esc(f.q) + "</legend>" +
-          chip("bs-f-" + f.key, "", "Any", true) +
-          f.opts.map(function (o) { return chip("bs-f-" + f.key, o[0], o[1], false); }).join("") +
-          "</fieldset>";
-      }
-      return '<details class="bs-step bs-step--' + f.key + '" data-key="' + f.key + '" open>' +
-        '<summary><span class="bs-step-num" aria-hidden="true">' + (i + 1) + '</span>' +
-        '<span class="bs-step-head"><span class="bs-step-q">' + esc(f.q) +
-        (f.draft ? ' <span class="bs-draft">' + DRAFT_TAG + "</span>" : "") + "</span>" +
-        '<span class="bs-step-val" data-val="' + f.key + '"></span></span></summary>' +
-        '<div class="bs-step-body">' + body +
-        '<button type="button" class="bs-link-btn bs-help-toggle" aria-expanded="false" aria-controls="bs-help-' + f.key + '">What\'s the difference?</button>' +
-        '<div class="bs-help" id="bs-help-' + f.key + '" hidden>' + helpHTML(f.help) + "</div>" +
-        "</div></details>";
-    }).join("");
-    $("#bs-steps").innerHTML = html;
-
-    root.querySelectorAll(".bs-help-toggle").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        var p = document.getElementById(btn.getAttribute("aria-controls"));
-        var open = btn.getAttribute("aria-expanded") === "true";
-        btn.setAttribute("aria-expanded", String(!open));
-        p.hidden = open;
-      });
-    });
-    FILTERS.forEach(function (f) {
-      if (!f.opts) return;
-      root.querySelectorAll('input[name="bs-f-' + f.key + '"]').forEach(function (inp) {
-        inp.addEventListener("change", function () { state[f.key] = inp.value || null; state.shown = PAGE_SIZE; update(); });
-      });
-    });
-    root.querySelectorAll('input[name="bs-mode"]').forEach(function (inp) {
-      inp.addEventListener("change", function () { state.sizeMode = inp.value; update(); });
-    });
-    ["L", "W", "H"].forEach(function (k) {
-      var inp = $("#bs-dim-" + k);
-      inp.addEventListener("input", function () { state[k] = num(inp.value); state.shown = PAGE_SIZE; update(); });
-    });
-    // desktop: the strip is always open; mobile: accordion
-    root.querySelectorAll(".bs-step > summary").forEach(function (s) {
-      s.addEventListener("click", function (e) { if (!mqMobile.matches) e.preventDefault(); });
-    });
-    applyLayout();
-  }
-  function chip(name, value, label, checked) {
-    return '<label class="bs-chip" data-value="' + esc(value) + '"><input type="radio" name="' + name + '" value="' + esc(value) + '"' +
-      (checked ? " checked" : "") + '><span>' + esc(label) + ' <b class="bs-n"></b></span></label>';
-  }
-  function dimInput(k, label, unit) {
-    return '<label for="bs-dim-' + k + '">' + esc(label) + " (" + unit + ')<input type="number" inputmode="numeric" min="1" step="1" id="bs-dim-' + k + '" placeholder="Any"></label>';
-  }
-  function applyLayout() {
-    var steps = root.querySelectorAll(".bs-step");
-    steps.forEach(function (d, i) { d.open = mqMobile.matches ? i === 0 : true; });
-  }
-
-  function syncFilterInputs() {
-    FILTERS.forEach(function (f) {
-      if (!f.opts) return;
-      root.querySelectorAll('input[name="bs-f-' + f.key + '"]').forEach(function (inp) {
-        inp.checked = (inp.value || null) === state[f.key];
-      });
-    });
-    root.querySelectorAll('input[name="bs-mode"]').forEach(function (inp) { inp.checked = inp.value === state.sizeMode; });
-    ["L", "W", "H"].forEach(function (k) {
-      var inp = $("#bs-dim-" + k);
-      if (document.activeElement !== inp) inp.value = state[k] || "";
-    });
-    var plate = state.sizeMode === "plate";
-    $('label[for="bs-dim-L"]').firstChild.nodeValue = (plate ? "Mounting area length" : "Length") + " (mm)";
-    $('label[for="bs-dim-W"]').firstChild.nodeValue = (plate ? "Mounting area width" : "Width") + " (mm)";
-  }
-
-  function updateCounts() {
-    FILTERS.forEach(function (f) {
-      if (!f.opts) return;
-      root.querySelectorAll('input[name="bs-f-' + f.key + '"]').forEach(function (inp) {
-        var st = Object.assign({}, state); st[f.key] = inp.value || null;
-        var n = MAIN.filter(function (b) { return matches(b, st); }).length;
-        var lab = inp.parentNode;
-        lab.querySelector(".bs-n").textContent = "(" + n + ")";
-        lab.classList.toggle("is-zero", n === 0 && !inp.checked);
-        inp.setAttribute("aria-label", lab.querySelector("span").firstChild.nodeValue.trim() + ", " + n + " matches");
-      });
-    });
-    var nSize = MAIN.filter(function (b) { return matches(b, state); }).length;
-    var noPlate = MAIN.filter(function (b) { return matches(b, state, "size") && !b.plate; }).length;
-    var txt = sizeEntered(state) ? nSize + " boxes fit these sizes with your other choices." : "Type a size to narrow the list.";
-    if (sizeEntered(state) && state.sizeMode === "plate" && (state.L || state.W) && noPlate)
-      txt += " " + noPlate + " boxes without a listed mounting plate size are left out.";
-    $("#bs-size-count").textContent = txt;
-    // summary values (shown on mobile accordion headers)
-    var vals = {
-      usage: state.usage ? cap(state.usage) : "Any",
-      size: sizeEntered(state) ? [state.L, state.W].filter(Boolean).join(" × ") + (state.H ? (state.L || state.W ? " × " : "H ") + state.H : "") + " mm" : "Any",
-      closure: state.closure === "screw" ? "Screw lid" : state.closure === "hinge" ? "Hinge and latch" : "Any",
-      cover: state.cover ? cap(state.cover) : "Any",
-      material: state.material === "pc" ? "Polycarbonate (PC)" : state.material === "abs" ? "ABS" : "Any"
-    };
-    Object.keys(vals).forEach(function (k) { var el = root.querySelector('[data-val="' + k + '"]'); if (el) el.textContent = vals[k]; });
-  }
-
-  function renderActive() {
-    var pills = [];
-    if (state.usage) pills.push(["usage", "Installed: " + cap(state.usage)]);
-    if (sizeEntered(state)) pills.push(["size", (state.sizeMode === "plate" ? "Mounting area " : "Outside size ") +
-      [state.L, state.W].filter(Boolean).join(" × ") + (state.H ? (state.L || state.W ? ", " : "") + "height " + state.H : "") + " mm"]);
-    if (state.closure) pills.push(["closure", state.closure === "screw" ? "Screw lid" : "Hinge and latch"]);
-    if (state.cover) pills.push(["cover", cap(state.cover) + " cover"]);
-    if (state.material) pills.push(["material", state.material === "pc" ? "Polycarbonate (PC)" : "ABS"]);
-    if (state.hot) pills.push(["hot", "Operating temperature above +70 °C"]);
-    $("#bs-active").innerHTML = pills.map(function (p) {
-      return '<span class="bs-pill">' + esc(p[1]) + '<button type="button" data-clear="' + p[0] + '" aria-label="Remove filter: ' + esc(p[1]) + '">×</button></span>';
-    }).join("");
-    root.querySelectorAll("[data-clear]").forEach(function (b) {
-      b.addEventListener("click", function () { clearFilter(b.getAttribute("data-clear")); });
-    });
-  }
-  function clearFilter(k) {
-    if (k === "size") { state.L = state.W = state.H = null; }
-    else if (k === "hot") { state.hot = false; }
-    else state[k] = null;
-    state.shown = PAGE_SIZE; update();
-  }
-
-  // ------------------------------------------------------------------ recommendation card
-  function recoCardHTML(b, opts) {
-    opts = opts || {};
-    var sib = siblings(b);
-    function alt(label, x) {
-      if (!x) return '<div class="bs-alt"><div class="bs-alt-body"><div class="bs-alt-label">' + label + '</div><span class="bs-alt-empty">None in the same series, cover and material.</span></div></div>';
-      var fits = matches(x, state);
-      return '<div class="bs-alt">' + photo(x.image, x.display_name) + '<div class="bs-alt-body"><div class="bs-alt-label">' + label + "</div>" +
-        "<b>" + esc(x.sku) + "</b> · " + esc(fmtSize(x)) + "<br>Mounting plate " + esc(fmtPlate(x)) +
-        (fits ? "" : '<br><span class="bs-sub">Does not meet all your choices</span>') +
-        '</div><button type="button" class="bs-btn bs-btn--ghost" data-tick="' + esc(x.sku) + '">Compare</button></div>';
-    }
-    return '<div class="bs-reco-card">' + photo(b.image, b.display_name) +
-      '<div><span class="bs-badge">Recommended</span>' +
-      '<div class="bs-reco-name">' + esc(b.display_name) + "</div>" +
-      '<div class="bs-reco-sku">' + esc(b.sku) + "</div>" +
-      '<p class="bs-reco-reason">' + esc(recoReason(b)) + "</p>" +
-      '<ul class="bs-specs">' +
-      "<li><b>External size:</b> " + esc(fmtSize(b)) + "</li>" +
-      "<li><b>Mounting plate:</b> " + esc(fmtPlate(b)) + "</li>" +
-      "<li><b>Material:</b> " + esc(b.material_label) + "</li>" +
-      "<li><b>Cover:</b> " + esc(b.cover_label) + "</li>" +
-      "<li><b>Lid:</b> " + esc(closureCell(b)) + "</li>" +
-      "<li><b>Operating temperature:</b> " + esc(fmtTemp(b)) + "</li>" +
-      "</ul></div>" +
-      '<div class="bs-reco-actions">' +
-      '<button type="button" class="bs-btn bs-btn--primary" data-tick="' + esc(b.sku) + '">' + (state.ticked.indexOf(b.sku) !== -1 ? "Added to compare ✓" : "Add to compare") + "</button>" +
-      datasheetLink(b, "bs-btn") +
-      '<a class="bs-btn bs-btn--ghost" href="' + esc(mailto([b.sku])) + '">Enquire about this box</a>' +
-      "</div></div>" +
-      (opts.noAlts ? "" : '<div class="bs-alts">' + alt("One size down", sib.down) + alt("One size up", sib.up) + "</div>");
-  }
-  function renderReco(list, reco) {
-    var el = $("#bs-reco");
-    if (!list.length) { el.innerHTML = ""; return; }
-    if (!reco) {
-      el.innerHTML = '<div class="bs-reco-empty"><b>Want a recommendation?</b> Type the size you need in step 2 and we\'ll pick the smallest box that fits. ' +
-        'Not sure about the size? <button type="button" class="bs-link-btn" data-open-wizard>Help me choose</button></div>';
-    } else {
-      el.innerHTML = '<h2 class="bs-sr">Recommendation</h2>' + recoCardHTML(reco);
-    }
-  }
-  function datasheetLink(b, cls) {
-    if (b.datasheet) return '<a class="' + (cls || "") + '" href="' + esc(b.datasheet) + '" target="_blank" rel="noopener">Datasheet (PDF)<span class="bs-sr"> for ' + esc(b.sku) + "</span></a>";
-    return '<a class="' + (cls || "") + '" href="' + esc(mailto([b.sku], "Datasheet request")) + '">Datasheet on request</a>';
-  }
-
-  // ------------------------------------------------------------------ results table
-  var COLS = [
-    ["tick", "Compare", null], ["photo", "Photo", null], ["sku", "SKU", "sku"], ["series", "Series", "series"],
-    ["size", "External size (mm)", "volume"], ["plate", "Mounting plate M1 × M2 (mm)", "plate"],
-    ["material", "Material", "material"], ["cover", "Cover", "cover"], ["closure", "Closure", "closure"],
-    ["temp", "Operating temperature", "temp"], ["ds", "Datasheet", null]
-  ];
-  function buildHead() {
-    $("#bs-thead-row").innerHTML = COLS.map(function (c) {
-      if (!c[2]) return '<th scope="col"><span>' + esc(c[1]) + "</span></th>";
-      return '<th scope="col" data-sort="' + c[2] + '" aria-sort="none"><button type="button">' + esc(c[1]) + "</button></th>";
-    }).join("");
-    root.querySelectorAll("th[data-sort] > button").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        var k = btn.parentNode.getAttribute("data-sort");
-        if (state.sort.key === k) state.sort.dir *= -1; else state.sort = { key: k, dir: k === "temp" ? -1 : 1 };
-        update();
-      });
-    });
-  }
-  function rowHTML(b, reco) {
-    var ticked = state.ticked.indexOf(b.sku) !== -1;
-    var full = state.ticked.length >= MAX_COMPARE && !ticked;
-    var flag = b.size_flags && b.size_flags.length ? '<span class="bs-flag" title="' + esc(b.size_flags.join("; ")) + '">Size to confirm</span>' : "";
-    return '<tr class="' + (reco && reco.sku === b.sku ? "is-reco " : "") + (ticked ? "is-ticked" : "") + '">' +
-      '<td class="bs-c-tick"><label class="bs-tick" title="' + (full ? "Compare up to 3 boxes" : "Add to compare") + '"><input type="checkbox" data-sku="' + esc(b.sku) + '"' +
-      (ticked ? " checked" : "") + (full ? " disabled" : "") + '><span class="bs-sr">Compare ' + esc(b.sku) + "</span></label></td>" +
-      '<td class="bs-c-photo">' + photo(b.image, b.display_name) + "</td>" +
-      '<td class="bs-c-sku">' + esc(b.sku) + (reco && reco.sku === b.sku ? '<br><span class="bs-tag-reco">Recommended</span>' : "") + (flag ? "<br>" + flag : "") + "</td>" +
-      '<td class="bs-c-series">' + esc(b.series_label) + "</td>" +
-      '<td class="bs-c-size" data-label="External size">' + esc(fmtSize(b)) + "</td>" +
-      '<td class="bs-c-plate" data-label="Mounting plate">' + esc(fmtPlate(b)) + "</td>" +
-      '<td data-label="Material">' + esc(b.material_label) + "</td>" +
-      '<td data-label="Cover">' + esc(b.cover_label) + "</td>" +
-      '<td data-label="Closure">' + esc(closureCell(b)) + "</td>" +
-      '<td class="bs-c-temp" data-label="Operating temperature">' + esc(fmtTemp(b)) + "</td>" +
-      '<td data-label="Datasheet">' + datasheetLink(b) + "</td></tr>";
-  }
-  function renderTable(list, reco) {
-    var rows = sorted(list);
-    if (reco) { // keep the recommended box on top when sorted by size
-      if (state.sort.key === "volume" && state.sort.dir === 1) {
-        rows = [reco].concat(rows.filter(function (x) { return x.sku !== reco.sku; }));
-      }
-    }
-    var shown = rows.slice(0, state.shown);
-    $("#bs-tbody").innerHTML = shown.length ? shown.map(function (b) { return rowHTML(b, reco); }).join("") :
-      '<tr><td colspan="11" class="bs-empty"><b>No box matches all your choices.</b> Try “Any” on one of the filters, or ' +
-      '<a href="#bs-ask">ask us</a> – we can advise.</td></tr>';
-    $("#bs-count").textContent = "(" + list.length + " of " + MAIN.length + ")";
-    root.querySelectorAll("th[data-sort]").forEach(function (th) {
-      var k = th.getAttribute("data-sort");
-      th.setAttribute("aria-sort", k === state.sort.key ? (state.sort.dir === 1 ? "ascending" : "descending") : "none");
-    });
-    $("#bs-sort-select").value = state.sort.key + ":" + state.sort.dir;
-    var left = rows.length - shown.length;
-    $("#bs-more").innerHTML = left > 0 ? '<button type="button" class="bs-btn" id="bs-more-btn">Show ' + Math.min(PAGE_SIZE, left) + " more (" + left + " not shown)</button>" : "";
-    var mb = $("#bs-more-btn"); if (mb) mb.addEventListener("click", function () { state.shown += PAGE_SIZE; update(); });
-  }
-
-  // ------------------------------------------------------------------ compare
-  function toggleTick(sku, on) {
-    var i = state.ticked.indexOf(sku);
-    if (on === undefined) on = i === -1;
-    // a tick or untick by hand makes the choice the visitor's own: wizard refreshes leave it alone
-    state.wizTicks = state.wizTicks.filter(function (s) { return s !== sku; });
-    state.unticked = state.unticked.filter(function (s) { return s !== sku; });
-    if (!on) state.unticked.push(sku);
-    if (on && i === -1) {
-      if (state.ticked.length >= MAX_COMPARE) return;
-      state.ticked.push(sku); state.focusSku = sku;
-    } else if (!on && i !== -1) {
-      state.ticked.splice(i, 1);
-      if (state.focusSku === sku) state.focusSku = state.ticked[state.ticked.length - 1] || null;
-    }
-    update();
-  }
-  function renderCompareBar() {
-    var bar = $("#bs-comparebar");
-    var n = state.ticked.length;
-    bar.hidden = n === 0;
-    if (!n) return;
-    bar.innerHTML = '<div class="bs-cb-items">' + state.ticked.map(function (s) {
-      return '<span class="bs-pill">' + esc(s) + '<button type="button" data-untick="' + esc(s) + '" aria-label="Remove ' + esc(s) + ' from compare">×</button></span>';
-    }).join("") + '<span class="bs-cb-hint">' + (n < MAX_COMPARE ? "Tick up to " + MAX_COMPARE + " boxes" : "Maximum of 3 reached") + "</span></div>" +
-      '<div class="bs-cb-actions">' +
-      '<button type="button" class="bs-btn bs-btn--primary" id="bs-cb-compare"' + (n < 2 ? ' disabled title="Tick at least 2 boxes"' : "") + ">Compare (" + n + ")</button>" +
-      '<a class="bs-btn" href="' + esc(mailto(state.ticked)) + '">Enquire about selected (' + n + ")</a>" +
-      '<button type="button" class="bs-btn bs-btn--ghost" id="bs-cb-clear">Clear</button></div>';
-    bar.querySelectorAll("[data-untick]").forEach(function (b) { b.addEventListener("click", function () { toggleTick(b.getAttribute("data-untick"), false); }); });
-    $("#bs-cb-compare").addEventListener("click", openCompare);
-    $("#bs-cb-clear").addEventListener("click", function () { state.unticked = state.unticked.concat(state.ticked); state.ticked = []; state.wizTicks = []; state.focusSku = null; update(); });
-  }
-  var CMP_ROWS = [
-    ["Photo", function (b) { return photo(b.image, b.display_name); }, null],
-    ["SKU", function (b) { return "<b>" + esc(b.sku) + "</b><br>" + esc(b.series_label); }, function (b) { return b.series; }],
-    ["External size", function (b) { return esc(fmtSize(b)); }, function (b) { return fmtSize(b); }],
-    ["Mounting plate M1 × M2", function (b) { return esc(fmtPlate(b)); }, function (b) { return fmtPlate(b); }],
-    ["Material", function (b) { return esc(b.material_label); }, function (b) { return b.material; }],
-    ["Cover", function (b) { return esc(b.cover_label); }, function (b) { return b.cover; }],
-    ["Closure", function (b) { return esc(b.closure_detail); }, function (b) { return b.closure_detail; }],
-    ["Operating temperature", function (b) { return esc(fmtTemp(b)); }, function (b) { return fmtTemp(b); }],
-    ["Impact rating (IK)", function (b) { return esc(dash(b.ik)); }, function (b) { return b.ik || "-"; }],
-    ["Weight", function (b) { return b.weight != null ? esc(b.weight + " kg") : "-"; }, function (b) { return b.weight; }],
-    ["PIM use listing " + DRAFT_TAG, function (b) { return esc(usageLabel(b)); }, function (b) { return usageLabel(b); }],
-    ["Datasheet", function (b) { return datasheetLink(b); }, null]
-  ];
-  // One sentence built from every compared specification field that differs (same fields as the
-  // highlighted compare rows). Values are spelled out when only a few fields differ.
-  var DIFF_FIELDS = [
-    ["series", function (b) { return b.series_label; }],
-    ["size", function (b) { return fmtSize(b); }],
-    ["mounting plate", function (b) { return fmtPlate(b); }],
-    ["material", function (b) { return b.material_label; }],
-    ["cover", function (b) { return b.cover_label; }],
-    ["how the lid closes", function (b) { return b.closure_detail || "-"; }],
-    ["operating temperature", function (b) { return fmtTemp(b); }],
-    ["impact rating", function (b) { return b.ik || "-"; }],
-    ["weight", function (b) { return b.weight != null ? b.weight + " kg" : "-"; }],
-    ["PIM indoor/outdoor listing", function (b) { return usageLabel(b); }]
-  ];
-  function mainDifference(boxes) {
-    var differing = DIFF_FIELDS.filter(function (f) {
-      var v = boxes.map(f[1]); return v.some(function (x) { return x !== v[0]; });
-    });
-    if (!differing.length) return "These boxes have the same listed specifications.";
-    var withValues = differing.length <= 3;
-    var parts = differing.map(function (f) {
-      if (f[0] === "size") {
-        var s = boxes.slice().sort(function (a, b) { return (a.volume || 0) - (b.volume || 0); });
-        return "size (" + s[0].sku + " is the smallest" + (boxes.length > 2 ? ", " + s[s.length - 1].sku + " the largest" : "") + ")";
-      }
-      if (!withValues) return f[0];
-      return f[0] + " (" + boxes.map(function (b) { var v = f[1](b); return b.sku + ": " + (v === "-" ? "not listed" : v); }).join("; ") + ")";
-    });
-    var last = parts.pop();
-    return "Main difference: " + (parts.length ? parts.join(", ") + " and " + last : last) + ".";
-  }
-  var lastFocus = null;
-  function openCompare(skus) {
-    var boxes = (Array.isArray(skus) ? skus : state.ticked).map(function (s) { return BY_SKU[s]; }).filter(Boolean);
-    if (boxes.length < 2) return;
-    var rows = CMP_ROWS.map(function (r) {
-      var diff = r[2] && boxes.some(function (b) { return String(r[2](b)) !== String(r[2](boxes[0])); });
-      return '<tr class="' + (diff ? "is-diff" : "") + '"><th scope="row">' + esc(r[0]).replace(esc(DRAFT_TAG), '<span class="bs-draft">' + DRAFT_TAG + "</span>") + "</th>" +
-        boxes.map(function (b) { return "<td>" + r[1](b) + "</td>"; }).join("") + "</tr>";
-    }).join("");
-    $("#bs-compare-body").innerHTML = '<p class="bs-cmp-summary">' + esc(mainDifference(boxes)) + "</p>" +
-      '<div class="bs-cmp-wrap"><table class="bs-cmp' + (boxes.length > 2 ? " bs-cmp--3" : "") + '"><thead><tr><th scope="col"><span class="bs-sr">Field</span></th>' +
-      boxes.map(function (b) { return '<th scope="col">' + esc(b.sku) + "</th>"; }).join("") + "</tr></thead><tbody>" + rows + "</tbody></table></div>" +
-      '<p class="bs-note">Highlighted rows differ. External dimensions with cover. Internal space is smaller – check the mounting plate size or the datasheet.</p>' +
-      askInline(boxes.map(function (b) { return b.sku; }));
-    lastFocus = document.activeElement;
-    $("#bs-compare").hidden = false;
-    $(".bs-modal-box").focus();
-  }
-  function closeCompare() { $("#bs-compare").hidden = true; if (lastFocus) lastFocus.focus(); }
-
-  // ------------------------------------------------------------------ accessories
-  function renderAccessories(reco) {
-    var b = (state.focusSku && BY_SKU[state.focusSku]) || reco;
-    var el = $("#bs-acc");
-    var html = '<h2 id="bs-acc-title">Compatible accessories</h2>';
-    if (!b) {
-      html += '<p class="bs-note">Enter a size or tick a box to see mounting plates listed for it.</p>';
-    } else {
-      var plates = (b.plates || []).map(function (id) { return DATA.plates[id]; }).filter(Boolean);
-      html += "<h3>Mounting plates for " + esc(b.sku) + "</h3>";
-      if (plates.length) {
-        html += '<p class="bs-note">Mounting plates PIM lists for this box (sold separately unless the box name says “with plate”).</p><div class="bs-acc-row">' +
-          plates.map(function (p) {
-            return '<div class="bs-acc-card">' + photo(p.image, p.name) + "<b>" + esc(p.sku) + "</b>" + esc(p.name) +
-              "<br>Material: " + esc(p.material) + (p.size ? "<br>Size: " + esc(p.size[0] + " × " + p.size[1] + " mm") : "") + "</div>";
-          }).join("") + "</div>";
-      } else {
-        html += '<p class="bs-note">No mounting plate SKU is listed for this box in our data – <a href="' + esc(mailto([b.sku], "Mounting plate")) + '">ask us</a>.</p>';
-      }
-    }
-    html += "<h3>You may also need: cable glands</h3>" +
-      '<p class="bs-note">Sorted by cable range. Our data does not say which gland fits which box, so check the box datasheet or ask us.</p>' +
-      '<div class="bs-acc-row">' + DATA.glands.map(function (g) {
-        return '<div class="bs-acc-card">' + photo(g.image, g.name) + "<b>" + esc(g.sku) + "</b>Cable range " + esc(g.cable_min + "–" + g.cable_max + " mm") + "</div>";
-      }).join("") + "</div>";
-    el.innerHTML = html;
-  }
-
-  // ------------------------------------------------------------------ other boxes
-  function renderOther() {
+  /* Generic PIM photos (same rule as data_issues_design_c.csv): the PIM stores each
+     upload as <40-char hash>_<file name>. If SKUs that differ in size or lid colour
+     share the same file name (e.g. p_series.jpg), that photo is a range/group shot,
+     not a photo of the SKU itself. Pairs differing only by -K or material are fine. */
+  var rangePhotoSkus = {};
+  function photoFile(url) { var m = /\/[0-9a-f]{40}_([^\/?#]+)$/i.exec(url || ""); return m ? m[1].toLowerCase() : null; }
+  function markRangePhotos(list) {
     var groups = {};
-    OTHER.forEach(function (b) { (groups[b.speciality_type] = groups[b.speciality_type] || []).push(b); });
-    $("#bs-other-title").textContent = "Other Boxco boxes (" + OTHER.length + ") – terminal, push button and dual door boxes";
-    $("#bs-other-body").innerHTML = '<p class="bs-note">These boxes are not covered by the filters above.</p>' +
-      Object.keys(groups).sort().map(function (g) {
-        return "<h3>" + esc(g) + " (" + groups[g].length + ')</h3><div class="bs-table-wrap"><table class="bs-table bs-table--other"><thead><tr>' +
-          '<th scope="col"><span>Photo</span></th><th scope="col"><span>SKU</span></th><th scope="col"><span>Description</span></th><th scope="col"><span>External size (mm)</span></th>' +
-          '<th scope="col"><span>Material</span></th><th scope="col"><span>Cover</span></th><th scope="col"><span>Operating temperature</span></th><th scope="col"><span>Datasheet</span></th></tr></thead><tbody>' +
-          groups[g].sort(function (a, b) { return (a.volume || 0) - (b.volume || 0); }).map(function (b) {
-            return '<tr><td class="bs-c-photo">' + photo(b.image, b.display_name) + '</td><td class="bs-c-sku">' + esc(b.sku) + "</td>" +
-              '<td class="bs-c-series">' + esc(b.display_name) + '</td><td class="bs-c-size" data-label="External size">' + esc(fmtSize(b)) + "</td>" +
-              '<td data-label="Material">' + esc(b.material_label) + '</td><td data-label="Cover">' + esc(b.cover_label) + "</td>" +
-              '<td data-label="Operating temperature">' + esc(fmtTemp(b)) + '</td><td data-label="Datasheet">' + datasheetLink(b) + "</td></tr>";
-          }).join("") + "</tbody></table></div>";
-      }).join("");
+    list.forEach(function (b) { var f = photoFile(b.image); if (f) (groups[f] = groups[f] || []).push(b); });
+    Object.keys(groups).forEach(function (f) {
+      var g = groups[f], dims = {}, lids = {};
+      g.forEach(function (b) { dims[dimsKey(b.dims)] = 1; lids[b.cover] = 1; });
+      if (Object.keys(dims).length > 1 || Object.keys(lids).length > 1) g.forEach(function (b) { rangePhotoSkus[b.sku] = true; });
+    });
   }
+  function isRangePhoto(b) { return !!(b && rangePhotoSkus[b.sku]); }
 
-  // ------------------------------------------------------------------ ask us / mailto
-  function answersText() {
-    var lines = [];
-    lines.push("- Where installed: " + (state.usage ? cap(state.usage) : "Any / not sure"));
-    var fp = [state.L, state.W].filter(Boolean);
-    lines.push("- Size (" + (state.sizeMode === "plate" ? "mounting area" : "outside size") + "): " +
-      (fp.length ? fp.join(" x ") + " mm" : "not given") + (state.H ? ", height " + state.H + " mm" : ""));
-    lines.push("- Lid: " + (state.closure === "screw" ? "Screw lid" : state.closure === "hinge" ? "Hinge and latch" : "Any"));
-    lines.push("- Cover: " + (state.cover ? cap(state.cover) : "Any"));
-    lines.push("- Material: " + (state.material === "pc" ? "Polycarbonate (PC)" : state.material === "abs" ? "ABS" : "Any"));
-    if (state.hot) lines.push("- Operating temperature: above +70 °C");
-    var w = state.wiz, P = PRESETS;
-    function lab(q, id) { var o = (P[q] && P[q].options || []).filter(function (x) { return x.id === id; })[0]; return o ? o.label : null; }
-    var wl = [];
-    if (lab("where", w.where)) wl.push("Where: " + lab("where", w.where));
-    if (lab("inside", w.inside)) wl.push("Inside: " + lab("inside", w.inside));
-    if (lab("open", w.open)) wl.push("Opened: " + lab("open", w.open));
-    if (lab("see", w.see)) wl.push("See inside: " + lab("see", w.see));
-    if (lab("temp", w.temp)) wl.push("Temperature: " + lab("temp", w.temp));
-    if (wl.length) lines.push("- Guided answers: " + wl.join("; "));
-    return lines.join("\n");
-  }
-  function enquiryBody(skus, extra) {
-    var reco = recommend(results());
-    return "Hello Wellforces,\n\nI'm looking for a Boxco enclosure" + (extra ? " (" + extra + ")" : "") + ".\n\nMy answers:\n" + answersText() +
-      "\n\nSelected SKUs: " + (skus && skus.length ? skus.join(", ") : "none") +
-      (reco ? "\nRecommended by the selector: " + reco.sku : "") +
-      "\n\n(Sent from the Boxco Enclosure Selector – draft)\n";
-  }
-  function mailto(skus, extra, msg, name) {
-    var subject = "Boxco enclosure enquiry" + (skus && skus.length ? ": " + skus.join(", ") : "");
-    var body = enquiryBody(skus, extra);
-    if (msg) body = body.replace("My answers:", "Message:\n" + msg + "\n\nMy answers:");
-    if (name) body += "\nName: " + name + "\n";
-    return "mailto:" + ENQUIRY_EMAIL + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
-  }
-  function askInline(skus) {
-    return '<div class="bs-ask-inline"><span><b>Still not sure?</b> Ask us – we\'ll get back to you with advice.</span>' +
-      '<a class="bs-btn" href="' + esc(mailto(skus)) + '">Ask us about ' + (skus && skus.length ? "these boxes" : "your enclosure") + "</a></div>";
-  }
-  function buildAsk() {
-    $("#bs-ask").innerHTML = '<h2 id="bs-ask-title">Still not sure? Ask us</h2>' +
-      "<p>Tell us what you need to fit inside and where the box will go. Your answers and ticked boxes are added for you.</p>" +
-      '<div class="bs-ask-grid"><div>' +
-      '<label for="bs-ask-name">Your name (optional)<input id="bs-ask-name" type="text" autocomplete="name"></label>' +
-      '<label for="bs-ask-msg">Your question<textarea id="bs-ask-msg" placeholder="e.g. I need to fit a 24 V power supply, 4 relays and terminals on DIN rail, mounted outside."></textarea></label>' +
-      '<a class="bs-btn bs-btn--primary" id="bs-ask-send" href="#">Email us</a>' +
-      '<p class="bs-note" style="margin-top:8px">Opens your email app, addressed to ' + ENQUIRY_EMAIL + ".</p>" +
-      '</div><div><span class="bs-note">What we\'ll include:</span><pre id="bs-ask-preview"></pre></div></div>';
-    ["#bs-ask-name", "#bs-ask-msg"].forEach(function (s) { $(s).addEventListener("input", updateAsk); });
-  }
-  function updateAsk() {
-    var msg = $("#bs-ask-msg").value.trim(), name = $("#bs-ask-name").value.trim();
-    $("#bs-ask-send").setAttribute("href", mailto(state.ticked, null, msg, name));
-    $("#bs-ask-preview").textContent = answersText() + "\nSelected SKUs: " + (state.ticked.length ? state.ticked.join(", ") : "none");
-  }
-
-  // ------------------------------------------------------------------ wizard
-  var WQ = ["where", "inside", "open", "see", "temp"];
-  function buildWizard() {
-    $("#bs-wizard-questions").innerHTML = WQ.map(function (q, i) {
-      var p = PRESETS[q];
-      var opts = p.options.map(function (o) {
-        return '<label class="bs-chip"><input type="radio" name="bs-wq-' + q + '" value="' + esc(o.id) + '"><span>' + esc(o.label) +
-          (o.needs_confirmation ? ' <em class="bs-draft">' + DRAFT_TAG + "</em>" : "") + "</span></label>";
-      }).join("");
-      var extra = "";
-      if (q === "inside") {
-        extra = '<div class="bs-wq-dims" hidden><p class="bs-wq-num">Suggested minimum mounting plate (edit to suit) <span class="bs-draft">' + DRAFT_TAG + '</span></p><div class="bs-dims">' +
-          '<label for="bs-wz-L">Length (mm)<input type="number" min="1" id="bs-wz-L" inputmode="numeric"></label>' +
-          '<label for="bs-wz-W">Width (mm)<input type="number" min="1" id="bs-wz-W" inputmode="numeric"></label>' +
-          '<label for="bs-wz-H">Height (mm)<input type="number" min="1" id="bs-wz-H" inputmode="numeric" placeholder="Any"></label></div></div>';
-      }
-      if (q === "where") extra = '<p class="bs-wq-note" data-note="where" hidden></p>';
-      if (q === "open") extra = '<p class="bs-wq-num">' + esc(HELP.closure_reasoning ? HELP.closure_reasoning.text : "") + "</p>";
-      return '<div class="bs-wq' + (i === 0 ? " is-current" : "") + '" data-q="' + q + '"><span class="bs-wq-num">Question ' + (i + 1) + " of 5</span>" +
-        "<h3 id=\"bs-wq-h-" + q + '">' + esc(p.question) + "</h3>" + (p.help ? '<p class="bs-wq-num">' + esc(p.help) + "</p>" : "") +
-        '<fieldset class="bs-options" aria-labelledby="bs-wq-h-' + q + '"><legend>' + esc(p.question) + "</legend>" + opts + "</fieldset>" + extra +
-        '<div class="bs-wq-nav"><button type="button" class="bs-btn bs-btn--ghost bs-back"' + (i === 0 ? " disabled" : "") + '>Back</button>' +
-        '<button type="button" class="bs-link-btn bs-skip">Skip</button>' +
-        (i < WQ.length - 1 ? '<button type="button" class="bs-btn bs-next">Next</button>' : "") + "</div></div>";
-    }).join("");
-
-    WQ.forEach(function (q, i) {
-      var box = root.querySelector('.bs-wq[data-q="' + q + '"]');
-      box.querySelectorAll('input[type="radio"]').forEach(function (inp) {
-        inp.addEventListener("change", function () { answer(q, inp.value); });
+  /* ---------- data ---------- */
+  function prepare(all) {
+    boxes = all.filter(function (b) { return b.group === "main" && SERIES_ORDER.indexOf(b.series) !== -1; });
+    boxes.forEach(function (b) { bySku[b.sku] = b; });
+    markRangePhotos(boxes);
+    SERIES_ORDER.forEach(function (s) {
+      var list = boxes.filter(function (b) { return b.series === s; });
+      var sizeMap = {};
+      list.forEach(function (b) {
+        var k = dimsKey(b.dims);
+        (sizeMap[k] = sizeMap[k] || { key: k, dims: b.dims, volume: b.dims[0] * b.dims[1] * b.dims[2], boxes: [] }).boxes.push(b);
       });
-      box.querySelector(".bs-back").addEventListener("click", function () { goStep(i - 1); });
-      box.querySelector(".bs-skip").addEventListener("click", function () { answer(q, null); goStep(i + 1); });
-      var nx = box.querySelector(".bs-next"); if (nx) nx.addEventListener("click", function () { goStep(i + 1); });
+      var sizes = Object.keys(sizeMap).map(function (k) { return sizeMap[k]; })
+        .sort(function (a, b) { return a.volume - b.volume || (a.key < b.key ? -1 : 1); });
+      var longest = list.map(function (b) { return Math.max.apply(null, b.dims); });
+      var closures = {}; list.forEach(function (b) { closures[b.closure] = true; });
+      // representative photo: grey ABS box whose photo is its own (not a range photo), closest to the median size
+      var mid = sizes[Math.floor(sizes.length / 2)].volume;
+      var reps = list.filter(function (b) { return b.cover === "grey" && b.material === "abs" && b.image && !isRangePhoto(b); });
+      if (!reps.length) reps = list.filter(function (b) { return b.image && !isRangePhoto(b); });
+      if (!reps.length) reps = list.filter(function (b) { return b.cover === "grey"; });
+      reps.sort(function (a, b) {
+        return Math.abs(Math.log(a.volume / mid)) - Math.abs(Math.log(b.volume / mid));
+      });
+      seriesInfo[s] = {
+        id: s,
+        label: list[0].series_label,
+        boxes: list,
+        sizes: sizes,
+        closure: Object.keys(closures)[0],
+        minLong: Math.min.apply(null, longest),
+        maxLong: Math.max.apply(null, longest),
+        rep: reps[0]
+      };
     });
-    ["L", "W", "H"].forEach(function (k) {
-      $("#bs-wz-" + k).addEventListener("input", function () { state[k] = num(this.value); state.sizeMode = "plate"; refreshWizardTicks(); update(); });
+  }
+
+  function info() { return seriesInfo[state.series]; }
+  function currentSize() { var s = info().sizes; return s[Math.max(0, Math.min(state.sizeIndex, s.length - 1))]; }
+  function bandOf(i, n) { return BANDS[Math.min(2, Math.floor(i * 3 / n))]; }
+  function bandIndex(band, n) {
+    var b = BANDS.indexOf(band), start = Math.floor(b * n / 3), end = Math.floor((b + 1) * n / 3) - 1;
+    return Math.max(0, Math.floor((start + Math.max(start, end)) / 2));
+  }
+  function closestSizeIndex(seriesId, volume) {
+    var sizes = seriesInfo[seriesId].sizes, best = 0;
+    sizes.forEach(function (s, i) { if (Math.abs(Math.log(s.volume / volume)) < Math.abs(Math.log(sizes[best].volume / volume))) best = i; });
+    return best;
+  }
+  function has(list, key, val) { return list.some(function (b) { return b[key] === val; }); }
+
+  // keep lid + material valid for the chosen size (never show an empty result)
+  function normalize() {
+    var list = currentSize().boxes;
+    if (!has(list, "cover", state.lid)) state.lid = has(list, "cover", "grey") ? "grey" : list[0].cover;
+    var withLid = list.filter(function (b) { return b.cover === state.lid; });
+    if (!has(withLid, "material", state.material)) state.material = withLid[0].material;
+    if (state.pickedSku && !pickedMatches()) state.pickedSku = null;
+  }
+  function pickedMatches() {
+    var p = state.pickedSku && bySku[state.pickedSku];
+    return !!p && p.series === state.series && p.cover === state.lid && p.material === state.material &&
+      currentSize().boxes.indexOf(p) !== -1;
+  }
+  function chosenBox() {
+    if (pickedMatches()) return bySku[state.pickedSku];
+    return currentSize().boxes.filter(function (b) { return b.cover === state.lid && b.material === state.material; }).sort(skuRank)[0];
+  }
+
+  /* ---------- render: scenes ---------- */
+  function renderScenes() {
+    var html = Object.keys(SCENE_SUGGESTIONS).map(function (k, i) {
+      var s = SCENE_SUGGESTIONS[k];
+      return '<button type="button" class="bx-scene" role="radio" aria-checked="' + (state.scene === k) + '" data-scene="' + k + '">' +
+        '<span class="bx-scene-img"><img src="' + s.img + '" alt="' + esc(s.label) + '"' + (i > 3 ? ' loading="lazy"' : "") + '>' +
+        '<span class="bx-tick">' + icon("i-check") + '</span></span>' +
+        '<span class="bx-scene-label">' + esc(s.label) + '</span></button>';
+    }).join("");
+    $("bx-scenes").innerHTML = html;
+  }
+
+  /* ---------- render: series ---------- */
+  function renderClosure() {
+    var opts = [["screw", "Screw lid"], ["hinge", "Hinged lid"], ["any", "Any"]];
+    $("bx-closure").innerHTML = opts.map(function (o) {
+      return '<button type="button" role="radio" aria-checked="' + (state.closure === o[0]) + '" data-closure="' + o[0] + '">' + o[1] + '</button>';
+    }).join("");
+  }
+  function renderSeries() {
+    var suggested = state.scene ? SCENE_SUGGESTIONS[state.scene].series : null;
+    $("bx-series-list").innerHTML = SERIES_ORDER.map(function (s) {
+      var si = seriesInfo[s];
+      var hidden = state.closure !== "any" && si.closure !== state.closure;
+      return '<button type="button" class="bx-sc" role="radio" aria-checked="' + (state.series === s) + '" data-series="' + s + '"' + (hidden ? " hidden" : "") + '>' +
+        (suggested === s ? '<span class="bx-badge">Suggested</span>' : "") +
+        '<span class="bx-tick">' + icon("i-check") + '</span>' +
+        photo(si.rep, "Boxco " + si.label + " enclosure", true) +
+        '<h3>' + esc(si.label) + '</h3>' +
+        '<ul class="bx-facts">' +
+        '<li>' + icon(si.closure === "hinge" ? "i-hinge" : "i-screw") + CLOSURE_LABEL[si.closure] + '</li>' +
+        '<li>' + icon("i-ruler") + si.minLong + '–' + si.maxLong + ' mm</li>' +
+        '</ul></button>';
+    }).join("");
+  }
+
+  /* ---------- render: size ---------- */
+  function isoBox(d, scale) {
+    // l along the right axis, w along the left axis, h up
+    var c = Math.cos(Math.PI / 6), s = 0.5;
+    var L = d[1] * scale, W = d[0] * scale, H = d[2] * scale;
+    function P(x, y, z) { return [(x - y) * c, (x + y) * s - z]; }
+    var pts = {
+      a: P(0, 0, 0), b: P(L, 0, 0), cc: P(L, W, 0), dd: P(0, W, 0),
+      e: P(0, 0, H), f: P(L, 0, H), g: P(L, W, H), h: P(0, W, H)
+    };
+    return pts;
+  }
+  function extent(p) {
+    var all = [p.a, p.b, p.cc, p.dd, p.e, p.f, p.g, p.h];
+    var xs = all.map(function (q) { return q[0]; }), ys = all.map(function (q) { return q[1]; });
+    return { minX: Math.min.apply(null, xs), maxX: Math.max.apply(null, xs), minY: Math.min.apply(null, ys), maxY: Math.max.apply(null, ys) };
+  }
+  function renderBoxSvg() {
+    // Shape is drawn to scale (real w:l:h). Overall size grows with the stop on the rail
+    // (log scale between the smallest and largest box of the series) so every stop stays visible.
+    var si = info(), sz = currentSize();
+    var vMin = si.sizes[0].volume, vMax = si.sizes[si.sizes.length - 1].volume;
+    var t = vMax > vMin ? Math.log(sz.volume / vMin) / Math.log(vMax / vMin) : 1;
+    var unit = extent(isoBox(sz.dims, 1));
+    var fit = Math.min(400 / (unit.maxX - unit.minX), 270 / (unit.maxY - unit.minY));
+    var k = fit * (0.38 + 0.62 * t);
+    var p = isoBox(sz.dims, k), ex = extent(p);
+    var ox = 210 - (ex.minX + ex.maxX) / 2, oy = 288 - ex.maxY;
+    function pt(q) { return (q[0] + ox).toFixed(1) + "," + (q[1] + oy).toFixed(1); }
+    function poly(list, fill) { return '<polygon class="bx-box-face" fill="' + fill + '" points="' + list.map(pt).join(" ") + '"/>'; }
+    var clear = state.lid === "transparent";
+    var svg =
+      '<ellipse cx="210" cy="291" rx="' + ((ex.maxX - ex.minX) * 0.46).toFixed(1) + '" ry="6" fill="#E6E6EB"/>' +
+      poly([p.b, p.cc, p.g, p.f], "#ECEDF0") +              // right face (front corner cc)
+      poly([p.dd, p.cc, p.g, p.h], "#E1E3E8") +             // left face
+      poly([p.e, p.f, p.g, p.h], clear ? "#EAF2FA" : "#FAFAFB"); // lid
+    $("bx-box-svg").innerHTML = svg;
+    $("bx-box-svg").setAttribute("aria-label", "Box outline to scale, " + dimsText(sz.dims) + " mm");
+  }
+  function renderSize() {
+    var si = info(), n = si.sizes.length, sz = currentSize();
+    var range = $("bx-size-range");
+    range.max = n - 1; range.value = state.sizeIndex;
+    range.style.setProperty("--fill", (n > 1 ? state.sizeIndex / (n - 1) * 100 : 0) + "%");
+    range.setAttribute("aria-valuetext", dimsText(sz.dims) + " millimetres");
+    $("bx-size-prev").disabled = state.sizeIndex <= 0;
+    $("bx-size-next").disabled = state.sizeIndex >= n - 1;
+    $("bx-size-series").textContent = si.label;
+    $("bx-dims").innerHTML = dimsText(sz.dims) + "<small>mm</small>";
+    $("bx-dims-sub").textContent = "Size " + (state.sizeIndex + 1) + " of " + n;
+    var band = bandOf(state.sizeIndex, n);
+    $("bx-bands").innerHTML = BANDS.map(function (b) {
+      return '<button type="button" role="radio" aria-checked="' + (band === b) + '" data-band="' + b + '">' + BAND_LABEL[b] + '</button>';
+    }).join("");
+    var list = sz.boxes;
+    $("bx-lid").innerHTML = ["grey", "transparent"].map(function (l) {
+      var ok = has(list, "cover", l);
+      return '<button type="button" role="radio" aria-checked="' + (state.lid === l) + '" data-lid="' + l + '"' + (ok ? "" : " disabled") + '>' +
+        '<span class="bx-swatch ' + (l === "grey" ? "bx-swatch-grey" : "bx-swatch-clear") + '" aria-hidden="true"></span>' + LID_LABEL[l] + '</button>';
+    }).join("");
+    $("bx-material").innerHTML = ["abs", "pc"].map(function (m) {
+      var ok = has(list, "material", m);
+      return '<button type="button" role="radio" aria-checked="' + (state.material === m) + '" data-material="' + m + '"' + (ok ? "" : " disabled") + '>' + MATERIAL_LABEL[m] + '</button>';
+    }).join("");
+    renderBoxSvg();
+  }
+
+  /* ---------- render: result ---------- */
+  function mailto(b) {
+    var body = "Hello Wellforces,\n\nI'd like to ask about this Boxco enclosure:\n\n" +
+      "SKU: " + b.sku + "\n" +
+      "Series: " + b.series_label + "\n" +
+      "Size: " + dimsText(b.dims) + " mm\n" +
+      "Lid: " + LID_LABEL[b.cover] + ", " + CLOSURE_LABEL[b.closure] + "\n" +
+      "Material: " + MATERIAL_LABEL[b.material] + "\n\n";
+    return "mailto:" + CONTACT + "?subject=" + encodeURIComponent("Boxco enquiry: " + b.sku) + "&body=" + encodeURIComponent(body);
+  }
+  function compareBtn(b, cls) {
+    var on = state.compare.indexOf(b.sku) !== -1;
+    var full = !on && state.compare.length >= 3;
+    return '<button type="button" class="bx-cmp-toggle' + (cls ? " " + cls : "") + '" data-compare="' + esc(b.sku) + '" aria-pressed="' + on + '"' +
+      (full ? ' disabled title="Compare up to 3"' : "") + ' aria-label="Compare ' + esc(b.sku) + '">' +
+      icon(on ? "i-check" : "i-compare") + (on ? "Comparing" : "Compare") + '</button>';
+  }
+  function renderResult() {
+    var b = chosenBox();
+    $("bx-hero-card").innerHTML =
+      photo(b, "Boxco " + b.series_label + " " + b.sku, true) +
+      '<div class="bx-hero-info">' +
+      '<p class="bx-hero-series">' + esc(b.series_label) + '</p>' +
+      '<p class="bx-hero-dims">' + dimsText(b.dims) + ' <small>mm</small></p>' +
+      '<p class="bx-hero-sku">' + esc(b.sku) + '</p>' +
+      '<div class="bx-tags">' +
+      '<span class="bx-tag">' + icon(b.closure === "hinge" ? "i-hinge" : "i-screw") + CLOSURE_LABEL[b.closure] + '</span>' +
+      '<span class="bx-tag"><span class="bx-swatch ' + (b.cover === "grey" ? "bx-swatch-grey" : "bx-swatch-clear") + '" aria-hidden="true"></span>' + LID_LABEL[b.cover] + '</span>' +
+      '<span class="bx-tag">' + icon("i-material") + MATERIAL_LABEL[b.material] + '</span>' +
+      '</div>' +
+      '<div class="bx-actions">' +
+      (b.datasheet ? '<a class="bx-btn" id="bx-datasheet" href="' + esc(b.datasheet) + '" target="_blank" rel="noopener">' + icon("i-download") + 'Datasheet</a>' : "") +
+      '<a class="bx-btn bx-btn-soft" id="bx-ask" href="' + esc(mailto(b)) + '">' + icon("i-chat") + 'Ask us</a>' +
+      compareBtn(b) +
+      '</div></div>';
+    $("bx-header-ask").href = mailto(b);
+
+    var list = currentSize().boxes.slice().sort(function (x, y) {
+      return (x.cover === y.cover ? 0 : x.cover === "grey" ? -1 : 1) || (x.material === y.material ? 0 : x.material === "abs" ? -1 : 1) || skuRank(x, y);
     });
-    $("#bs-wizard-finish").addEventListener("click", finishWizard);
-    $("#bs-wizard-close").addEventListener("click", function () { $("#bs-wizard").hidden = true; $("#bs-go-wizard").setAttribute("aria-expanded", "false"); $("#bs-go-wizard").focus(); });
-    goStep(0);
+    $("bx-matches").innerHTML = list.map(function (m) {
+      var cur = m.sku === b.sku;
+      return '<article class="bx-mc' + (cur ? " is-current" : "") + '">' +
+        '<button type="button" class="bx-mc-pick" data-pick="' + esc(m.sku) + '" aria-pressed="' + cur + '" aria-label="Choose ' + esc(m.sku) + '">' +
+        photo(m, "Boxco " + m.sku) +
+        '<span class="bx-tick">' + icon("i-check") + '</span>' +
+        '<p class="bx-mc-sku">' + esc(m.sku) + '</p>' +
+        '<p class="bx-mc-line">' + LID_LABEL[m.cover] + ' · ' + MATERIAL_LABEL[m.material] + '</p>' +
+        '</button>' +
+        '<div class="bx-mc-foot">' + compareBtn(m) +
+        (m.datasheet ? '<a class="bx-icon-link" href="' + esc(m.datasheet) + '" target="_blank" rel="noopener" aria-label="Datasheet ' + esc(m.sku) + '" title="Datasheet">' + icon("i-doc") + '</a>' : "") +
+        '</div></article>';
+    }).join("");
   }
-  function answer(q, id) {
-    state.wiz[q] = id;
-    var p = PRESETS[q], o = id ? p.options.filter(function (x) { return x.id === id; })[0] : null;
-    var box = root.querySelector('.bs-wq[data-q="' + q + '"]');
-    box.querySelectorAll('input[type="radio"]').forEach(function (inp) { inp.checked = inp.value === id; });
-    if (q === "where") {
-      state.usage = o && o.sets.usage || null;
-      var note = box.querySelector('[data-note="where"]');
-      note.hidden = !(o && o.note); note.textContent = o && o.note ? o.note : "";
-    } else if (q === "inside") {
-      var dims = box.querySelector(".bs-wq-dims");
-      dims.hidden = !o;
-      if (o) {
-        state.sizeMode = "plate"; state.L = o.plate_min_mm[0]; state.W = o.plate_min_mm[1]; state.H = o.height_min_mm || null;
-        $("#bs-wz-L").value = state.L; $("#bs-wz-W").value = state.W; $("#bs-wz-H").value = state.H || "";
-      } else { state.L = state.W = state.H = null; }
-    } else if (q === "open") {
-      state.closure = o ? o.sets.closure : null;
-    } else if (q === "see") {
-      state.cover = o && o.sets.cover || null;
-    } else if (q === "temp") {
-      state.hot = !!(o && o.sets.hot);
+
+  /* ---------- compare ---------- */
+  function renderTray() {
+    var n = state.compare.length;
+    $("bx-tray").hidden = n === 0;
+    $("bx-tray-thumbs").innerHTML = state.compare.map(function (s) { return photo(bySku[s], s, false, true); }).join("");
+    $("bx-tray-count").textContent = n === 1 ? "Add one more" : n + " of 3";
+    $("bx-tray-open").disabled = n < 2;
+    $("bx-tray-open").style.opacity = n < 2 ? ".45" : "";
+  }
+  function toggleCompare(sku) {
+    var i = state.compare.indexOf(sku);
+    if (i !== -1) state.compare.splice(i, 1);
+    else if (state.compare.length < 3) state.compare.push(sku);
+    renderResult(); renderTray();
+    if (!$("bx-compare").hidden) { if (state.compare.length) renderCompare(); else closeOverlay("bx-compare"); }
+  }
+  function renderCompare() {
+    var items = state.compare.map(function (s) { return bySku[s]; });
+    var rows = [
+      ["Series", function (b) { return b.series_label; }],
+      ["Size", function (b) { return dimsText(b.dims) + " mm"; }],
+      ["Lid colour", function (b) { return LID_LABEL[b.cover]; }],
+      ["Material", function (b) { return MATERIAL_LABEL[b.material]; }],
+      ["Lid type", function (b) { return CLOSURE_LABEL[b.closure]; }]
+    ];
+    var html = '<div class="bx-cmp-grid" style="grid-template-columns:repeat(' + items.length + ',minmax(0,1fr))">';
+    items.forEach(function (b) {
+      html += '<div class="bx-cmp-col-head">' + photo(b, "Boxco " + b.sku, true) +
+        '<p class="bx-cmp-sku">' + esc(b.sku) + '</p>' +
+        '<button type="button" class="bx-link bx-cmp-remove" data-compare="' + esc(b.sku) + '">Remove</button></div>';
+    });
+    rows.forEach(function (r) {
+      var vals = items.map(r[1]);
+      var diff = vals.some(function (v) { return v !== vals[0]; });
+      html += '<div class="bx-cmp-row' + (diff ? " is-diff" : "") + '"><div class="bx-cmp-label">' + r[0] + '</div>' +
+        vals.map(function (v) { return '<div class="bx-cmp-val">' + esc(v) + '</div>'; }).join("") + '</div>';
+    });
+    $("bx-compare-body").innerHTML = html + "</div>";
+  }
+
+  /* ---------- overlays ---------- */
+  var lastFocus = null;
+  function openOverlay(id) {
+    lastFocus = document.activeElement;
+    $(id).hidden = false;
+    document.documentElement.style.overflow = "hidden";
+    var f = $(id).querySelector("[aria-checked='true'], .bx-hc, button");
+    if (f) f.focus({ preventScroll: true });
+  }
+  function closeOverlay(id) {
+    $(id).hidden = true;
+    document.documentElement.style.overflow = "";
+    if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
+  }
+  function trapFocus(e, id) {
+    var f = [].slice.call($(id).querySelectorAll("button:not([disabled]), a[href]")).filter(function (el) { return el.offsetParent !== null; });
+    if (!f.length) return;
+    if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+  }
+
+  /* ---------- guided help ---------- */
+  var help = { step: 0, answers: {} };
+  var helpTimer = null;   // the one pending guided-flow transition (null when idle)
+  function cancelHelpTimer() {
+    if (helpTimer) { clearTimeout(helpTimer); helpTimer = null; }
+    var c = $("bx-help-cards"); if (c) c.removeAttribute("aria-busy");
+  }
+  function helpQuestions() {
+    var screwRep = seriesInfo.boxco_m.rep, hingeRep = seriesInfo.boxco_p.rep;
+    var clearRep = boxes.filter(function (b) { return b.series === "boxco_p" && b.cover === "transparent" && b.image && !isRangePhoto(b); })[0] || hingeRep;
+    return [
+      { key: "contents", q: "What goes inside?", options: [
+        { v: "parts", label: "A few small parts", visual: icon("i-parts") },
+        { v: "din", label: "A DIN rail of devices", visual: icon("i-din") },
+        { v: "panel", label: "A large control panel", visual: icon("i-panel") } ] },
+      { key: "open", q: "How often will you open it?", options: [
+        { v: "screw", label: "Rarely", sub: "Screw lid", photo: screwRep },
+        { v: "hinge", label: "Often", sub: "Hinged lid", photo: hingeRep } ] },
+      { key: "see", q: "See inside without opening?", options: [
+        { v: "transparent", label: "Clear lid", photo: clearRep },
+        { v: "grey", label: "Grey lid", photo: hingeRep },
+        { v: "any", label: "No preference", visual: icon("i-any") } ] },
+      { key: "material", q: "Material?", options: [
+        { v: "abs", label: "ABS", visual: icon("i-material") },
+        { v: "pc", label: "Polycarbonate", visual: icon("i-material") },
+        { v: "any", label: "No preference", visual: icon("i-any") } ] }
+    ];
+  }
+  function renderHelp() {
+    var qs = helpQuestions(), q = qs[help.step];
+    $("bx-help-q").textContent = q.q;
+    $("bx-help-dots").innerHTML = qs.map(function (_, i) { return '<span class="' + (i === help.step ? "on" : "") + '"></span>'; }).join("");
+    $("bx-help-back").disabled = help.step === 0;
+    var cards = $("bx-help-cards");
+    cards.className = "bx-help-cards" + (q.options.length === 2 ? " bx-two" : "");
+    cards.innerHTML = q.options.map(function (o) {
+      var sel = help.answers[q.key] === o.v;
+      return '<button type="button" class="bx-hc" role="radio" aria-checked="' + sel + '" data-answer="' + o.v + '">' +
+        '<span class="bx-tick">' + icon("i-check") + '</span>' +
+        (o.photo ? photo(o.photo, o.label, true) : '<span class="bx-hc-visual">' + o.visual + '</span>') +
+        '<span class="bx-hc-text"><span class="bx-hc-label">' + esc(o.label) + '</span>' +
+        (o.sub ? '<span class="bx-hc-sub">' + esc(o.sub) + '</span>' : "") + '</span></button>';
+    }).join("");
+  }
+  function openHelp() { cancelHelpTimer(); help = { step: 0, answers: {} }; renderHelp(); openOverlay("bx-help"); }
+  function closeHelp() { cancelHelpTimer(); closeOverlay("bx-help"); }
+  function answerHelp(v) {
+    if (helpTimer || $("bx-help").hidden) return;   // one transition at a time; ignore extra clicks
+    var qs = helpQuestions();
+    help.answers[qs[help.step].key] = v;
+    renderHelp();
+    $("bx-help-cards").setAttribute("aria-busy", "true");
+    helpTimer = setTimeout(function () {
+      helpTimer = null;
+      $("bx-help-cards").removeAttribute("aria-busy");
+      if ($("bx-help").hidden) return;
+      if (help.step < qs.length - 1) { help.step++; renderHelp(); var f = $("bx-help-cards").querySelector("button"); if (f) f.focus({ preventScroll: true }); }
+      else finishHelp();
+    }, 220);
+  }
+  function finishHelp() {
+    var a = help.answers, band = GUIDED.contentsToBand[a.contents] || "medium";
+    var series = GUIDED.seriesFor[a.open || "screw"][band];
+    if (a.material === "pc" && GUIDED.polycarbonateFallback[series]) series = GUIDED.polycarbonateFallback[series];
+    state.series = series;
+    if (state.closure !== "any" && seriesInfo[series].closure !== state.closure) state.closure = "any";
+    state.sizeIndex = bandIndex(band, seriesInfo[series].sizes.length);
+    if (a.see && a.see !== "any") state.lid = a.see;
+    if (a.material && a.material !== "any") state.material = a.material;
+    // prefer the nearest size in the band that has the requested lid + material
+    preferAvailable(a.see !== "any" ? a.see : null, a.material !== "any" ? a.material : null);
+    state.pickedSku = null;
+    closeHelp();
+    renderAll();
+    setTimeout(function () { scrollToId("bx-result"); }, 60);
+  }
+  function preferAvailable(lid, material) {
+    if (!lid && !material) return;
+    var sizes = info().sizes, start = state.sizeIndex, best = -1;
+    for (var d = 0; d < sizes.length && best < 0; d++) {
+      [start - d, start + d].forEach(function (i) {
+        if (best >= 0 || i < 0 || i >= sizes.length) return;
+        if (sizes[i].boxes.some(function (b) { return (!lid || b.cover === lid) && (!material || b.material === material); })) best = i;
+      });
     }
-    state.shown = PAGE_SIZE;
-    refreshWizardTicks();
-    update();
+    if (best >= 0) state.sizeIndex = best;
   }
-  function goStep(i) {
-    i = Math.max(0, Math.min(WQ.length - 1, i));
-    state.wiz.step = i;
-    root.querySelectorAll(".bs-wq").forEach(function (el, j) { el.classList.toggle("is-current", j === i); });
-    $("#bs-wizard").classList.toggle("is-last", i === WQ.length - 1);
-    updateProgress();
-    if (mqMobile.matches) { var h = root.querySelector('.bs-wq.is-current h3'); if (h) { h.setAttribute("tabindex", "-1"); h.focus({ preventScroll: false }); } }
+
+  /* ---------- actions ---------- */
+  function renderAll() {
+    normalize();
+    renderScenes(); renderClosure(); renderSeries(); renderSize(); renderResult(); renderTray();
   }
-  function updateProgress() {
-    var answered = WQ.filter(function (q) { return state.wiz[q]; }).length;
-    var mob = mqMobile.matches;
-    var done = mob ? state.wiz.step + 1 : answered;
-    $("#bs-progress-text").textContent = mob ? "Question " + (state.wiz.step + 1) + " of 5" : answered + " of 5 questions answered (you can skip any)";
-    $("#bs-progress-fill").style.width = (done / 5 * 100) + "%";
+  function setSeries(s, keepVolume) {
+    var vol = currentSize().volume;
+    state.series = s;
+    state.sizeIndex = keepVolume ? closestSizeIndex(s, vol) : bandIndex("medium", seriesInfo[s].sizes.length);
   }
-  // Top matches use the recommendation ordering, never the results-table sort.
-  function wizardPicks() {
-    var list = results();
-    var ranked = recoRanked(list);
-    return { list: list, reco: recommend(list), top: ranked.slice(0, 3) };
+  function chooseScene(k) {
+    var sug = SCENE_SUGGESTIONS[k];
+    state.scene = k;
+    state.series = sug.series;
+    if (state.closure !== "any" && seriesInfo[sug.series].closure !== state.closure) state.closure = "any";
+    state.sizeIndex = bandIndex(sug.band, seriesInfo[sug.series].sizes.length);
+    renderAll();
+    setTimeout(function () { scrollToId("bx-series"); }, 120);
   }
-  // Pre-tick the current top matches for comparison. Only ticks the wizard placed itself are replaced;
-  // boxes the visitor ticked (or unticked) by hand stay as they are.
-  function refreshWizardTicks() {
-    if (!state.wiz.done) return;
-    var p = wizardPicks();
-    var manual = state.ticked.filter(function (s) { return state.wizTicks.indexOf(s) === -1; });
-    var add = p.top.map(function (b) { return b.sku; })
-      .filter(function (s) { return manual.indexOf(s) === -1 && state.unticked.indexOf(s) === -1; })
-      .slice(0, Math.max(0, MAX_COMPARE - manual.length));
-    state.ticked = manual.concat(add);
-    state.wizTicks = add;
-    state.focusSku = p.reco ? p.reco.sku : (p.top[0] && p.top[0].sku) || null;
+  function restart() {
+    state.scene = null; state.series = "boxco_s"; state.closure = "any"; state.lid = "grey"; state.material = "abs"; state.pickedSku = null;
+    state.sizeIndex = bandIndex("medium", seriesInfo.boxco_s.sizes.length);
+    renderAll();
+    scrollToId("bx-use");
   }
-  function finishWizard() {
-    state.wiz.done = true;
-    refreshWizardTicks();
-    update();   // renders the wizard result too
-    var el = $("#bs-wizard-result");
-    el.hidden = false;
-    el.focus();
-  }
-  // Rebuilt on every update() once the wizard is finished, so the recommendation, top 3 and enquiry
-  // link always follow the current answers and filters.
-  function renderWizardResult() {
-    if (!state.wiz.done) return;
-    var p = wizardPicks(), list = p.list, reco = p.reco, top = p.top;
-    var topSkus = top.map(function (b) { return b.sku; });
-    var nTicked = topSkus.filter(function (s) { return state.ticked.indexOf(s) !== -1; }).length;
-    var tickNote = nTicked === top.length ? (top.length === 1 ? "This box is" : "These " + top.length + " are") + " ticked for comparison."
-      : nTicked ? nTicked + " of these are ticked for comparison, next to boxes you ticked yourself."
-      : "Your own ticked boxes are kept in the compare bar; use “Compare these” to compare the matches above.";
-    var el = $("#bs-wizard-result");
-    var html = "<h3>Here's what we recommend</h3>";
-    if (!list.length) {
-      html += '<p>No box matches all your answers. Try skipping a question, or ask us.</p>';
-    } else {
-      html += reco ? recoCardHTML(reco, { noAlts: true }) :
-        '<p class="bs-reco-empty">Add a size in question 2 for a single recommendation. Here are the smallest matches:</p>';
-      html += '<div class="bs-top3-head"><h3 style="font-size:18px">Top ' + top.length + " matches (" + list.length + ' in total)</h3>' +
-        '<button type="button" class="bs-btn bs-btn--primary" id="bs-wz-compare"' + (top.length < 2 ? " disabled" : "") + ">Compare these</button></div>" +
-        '<div class="bs-top3">' + top.map(function (b) {
-          return '<div class="bs-top3-card">' + photo(b.image, b.display_name) + "<div><b>" + esc(b.sku) + "</b>" +
-            (reco && b.sku === reco.sku ? ' <span class="bs-tag-reco">Recommended</span>' : "") +
-            "<br>" + esc(b.series_label) + " · " + esc(fmtSize(b)) + "<br>Mounting plate " + esc(fmtPlate(b)) +
-            "<br>" + esc(b.material_label) + ", " + esc(b.cover) + " cover, " + esc(closureLabel(b).toLowerCase()) + "</div></div>";
-        }).join("") + "</div>" +
-        '<p class="bs-note" style="margin-top:10px">' + esc(tickNote) + ' Your answers are applied to the filters below – <a href="#bs-filters">adjust them</a> any time.</p>';
+
+  function bind() {
+    ROOT.addEventListener("click", function (e) {
+      var t = e.target.closest("button, a"); if (!t || !ROOT.contains(t)) return;
+      var d = t.dataset;
+      if (d.scene) return chooseScene(d.scene);
+      if (d.series) {
+        var again = state.series === d.series;
+        setSeries(d.series, true); renderAll();
+        if (!again) setTimeout(function () { scrollToId("bx-size"); }, 120);
+        return;
+      }
+      if (d.closure) {
+        state.closure = d.closure;
+        if (d.closure !== "any" && info().closure !== d.closure) {
+          var first = SERIES_ORDER.filter(function (s) { return seriesInfo[s].closure === d.closure; })[0];
+          setSeries(first, true);
+        }
+        return renderAll();
+      }
+      if (d.band) { state.sizeIndex = bandIndex(d.band, info().sizes.length); return renderAll(); }
+      if (d.lid) {
+        state.lid = d.lid;
+        if (!currentSize().boxes.some(function (b) { return b.cover === state.lid && b.material === state.material; })) state.material = state.material === "abs" ? "pc" : "abs";
+        return renderAll();
+      }
+      if (d.material) {
+        state.material = d.material;
+        if (!currentSize().boxes.some(function (b) { return b.cover === state.lid && b.material === state.material; })) state.lid = state.lid === "grey" ? "transparent" : "grey";
+        return renderAll();
+      }
+      if (d.pick) { var b = bySku[d.pick]; state.lid = b.cover; state.material = b.material; state.pickedSku = b.sku; renderAll(); return scrollToId("bx-result"); }
+      if (d.compare) return toggleCompare(d.compare);
+      if (d.answer) return answerHelp(d.answer);
+      if (t.hasAttribute("data-close")) { var ov = t.closest(".bx-overlay").id; return ov === "bx-help" ? closeHelp() : closeOverlay(ov); }
+      if (t.id === "bx-help-open") return openHelp();
+      if (t.id === "bx-help-back") { cancelHelpTimer(); if (help.step > 0) { help.step--; renderHelp(); } return; }
+      if (t.id === "bx-restart") return restart();
+      if (t.id === "bx-size-prev" || t.id === "bx-size-next") {
+        state.sizeIndex = Math.max(0, Math.min(info().sizes.length - 1, state.sizeIndex + (t.id === "bx-size-next" ? 1 : -1)));
+        return renderAll();
+      }
+      if (t.id === "bx-tray-clear") { state.compare = []; renderResult(); return renderTray(); }
+      if (t.id === "bx-tray-open") { if (state.compare.length >= 2) { renderCompare(); openOverlay("bx-compare"); } return; }
+      var href = t.getAttribute("href");
+      if (href && href.charAt(0) === "#" && href.length > 1) { e.preventDefault(); scrollToId(href.slice(1)); }
+    });
+    $("bx-size-range").addEventListener("input", function () { state.sizeIndex = +this.value; renderAll(); });
+    ["bx-help", "bx-compare"].forEach(function (id) {
+      $(id).addEventListener("click", function (e) { if (e.target === $(id)) { if (id === "bx-help") closeHelp(); else closeOverlay(id); } });
+    });
+    document.addEventListener("keydown", function (e) {
+      var open = !$("bx-help").hidden ? "bx-help" : !$("bx-compare").hidden ? "bx-compare" : null;
+      if (!open) return;
+      if (e.key === "Escape") { if (open === "bx-help") closeHelp(); else closeOverlay(open); }
+      if (e.key === "Tab") trapFocus(e, open);
+    });
+    // radio groups: arrow keys move between options
+    ROOT.addEventListener("keydown", function (e) {
+      if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].indexOf(e.key) === -1) return;
+      var t = e.target; if (!t.matches || !t.matches("[role=radio]")) return;
+      var group = [].slice.call(t.parentElement.querySelectorAll("[role=radio]:not([disabled]):not([hidden])"));
+      var i = group.indexOf(t) + (e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : -1);
+      if (i < 0 || i >= group.length) return;
+      e.preventDefault(); group[i].focus();
+    });
+    // light progress hint
+    if ("IntersectionObserver" in window) {
+      var links = [].slice.call(ROOT.querySelectorAll(".bx-steps a"));
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (!en.isIntersecting) return;
+          links.forEach(function (a) { a.classList.toggle("is-active", a.getAttribute("href") === "#" + en.target.id); });
+        });
+      }, { rootMargin: "-45% 0px -50% 0px" });
+      ["bx-use", "bx-series", "bx-size", "bx-result"].forEach(function (id) { io.observe($(id)); });
     }
-    html += askInline(state.ticked);
-    el.innerHTML = html;
-    var c = $("#bs-wz-compare"); if (c) c.addEventListener("click", function () { openCompare(topSkus); });
   }
 
-  // ------------------------------------------------------------------ main update
-  function update() {
-    syncFilterInputs();
-    updateCounts();
-    renderActive();
-    var list = results();
-    var reco = recommend(list);
-    renderReco(list, reco);
-    renderTable(list, reco);
-    renderCompareBar();
-    renderAccessories(reco);
-    renderWizardResult();
-    updateAsk();
-    updateProgress();
-  }
-
-  // ------------------------------------------------------------------ events
-  root.addEventListener("change", function (e) {
-    var t = e.target;
-    if (t.matches('input[type="checkbox"][data-sku]')) toggleTick(t.getAttribute("data-sku"), t.checked);
-  });
-  root.addEventListener("click", function (e) {
-    var t = e.target.closest("[data-tick]");
-    if (t) { toggleTick(t.getAttribute("data-tick")); return; }
-    if (e.target.closest("[data-open-wizard]")) openWizard();
-  });
-  function openWizard() {
-    var w = $("#bs-wizard"); w.hidden = false;
-    $("#bs-go-wizard").setAttribute("aria-expanded", "true");
-    w.scrollIntoView({ behavior: "smooth", block: "start" });
-    var h = root.querySelector(".bs-wq.is-current h3"); if (h) { h.setAttribute("tabindex", "-1"); h.focus({ preventScroll: true }); }
-  }
-  $("#bs-go-wizard").addEventListener("click", openWizard);
-  $("#bs-go-filters").addEventListener("click", function () {
-    $("#bs-filters").scrollIntoView({ behavior: "smooth", block: "start" });
-    var first = root.querySelector('input[name="bs-f-usage"]'); if (first) first.focus({ preventScroll: true });
-  });
-  $("#bs-clear-all").addEventListener("click", function () {
-    state.usage = state.closure = state.cover = state.material = null; state.hot = false;
-    state.L = state.W = state.H = null; state.shown = PAGE_SIZE; update();
-  });
-  $("#bs-sort-select").addEventListener("change", function () {
-    var p = this.value.split(":"); state.sort = { key: p[0], dir: +p[1] }; update();
-  });
-  $("#bs-compare-close").addEventListener("click", closeCompare);
-  $("#bs-compare").addEventListener("click", function (e) { if (e.target === this) closeCompare(); });
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("#bs-compare").hidden) closeCompare(); });
-  mqMobile.addEventListener ? mqMobile.addEventListener("change", function () { applyLayout(); updateProgress(); }) : null;
-
-  // ------------------------------------------------------------------ boot
-  function getJSON(url) { return fetch(url, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error(url + " " + r.status); return r.json(); }); }
-  Promise.all([getJSON("data/boxco_snapshot.json"), getJSON("help_copy.json"), getJSON("guided_presets.json")]).then(function (res) {
-    DATA = res[0]; HELP = res[1]; PRESETS = res[2];
-    DATA.boxes.forEach(function (b) { BY_SKU[b.sku] = b; (b.group === "main" ? MAIN : OTHER).push(b); });
-    $("#bs-meta").textContent = "Draft built from PIM data on " + DATA.generated_at.slice(0, 10) + " · " + MAIN.length + " boxes in the selector, " + OTHER.length + " other boxes.";
-    buildSteps(); buildHead(); buildAsk(); buildWizard(); renderOther();
-    update();
-    root.setAttribute("data-ready", "1");
-  }).catch(function (err) {
-    $("#bs-results").innerHTML = '<p class="bs-empty">The product data could not be loaded (' + esc(err.message) + "). Open this page through a local web server, e.g. <code>python3 -m http.server</code>.</p>";
-  });
+  fetch(DATA_URL).then(function (r) { if (!r.ok) throw new Error("data " + r.status); return r.json(); })
+    .then(function (json) {
+      prepare(json.boxes || []);
+      state.sizeIndex = bandIndex("medium", seriesInfo.boxco_s.sizes.length);
+      bind();
+      renderAll();
+      ROOT.setAttribute("data-ready", "1");
+    })
+    .catch(function (err) {
+      console.error(err);
+      $("bx-hero-card").textContent = "Could not load the box list.";
+    });
 })();

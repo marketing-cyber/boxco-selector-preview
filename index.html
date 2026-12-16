@@ -1,123 +1,170 @@
 <!doctype html>
-<html lang="en-NZ">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>Boxco Waterproof Enclosure Selector (DRAFT) – Wellforces</title>
+<title>Boxco enclosure selector | Wellforces</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
-<style>/* preview wrapper only – not part of the embeddable block */ body { margin: 0; background: #fff; }</style>
+<style>/* host page only; not needed when embedded */ body { margin: 0; }</style>
 </head>
 <body>
 <div class="boxco-selector" id="boxco-selector">
-  <div class="bs-ribbon" role="note">DRAFT – not published</div>
 
-  <header class="bs-header">
-    <div class="bs-header-bar">
-      <img class="bs-logo" src="assets/WF_Logo_Horizontal-White.svg" alt="Wellforces" width="200" height="40">
-      <h1>Boxco Waterproof Enclosure Selector</h1>
+  <!-- Line icons (1.75px stroke, rounded) -->
+  <svg class="bx-symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <symbol id="i-screw" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="m8.5 15.5 7-7"/></symbol>
+      <symbol id="i-hinge" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M10 4v16M7.5 8h5M7.5 16h5"/></symbol>
+      <symbol id="i-ruler" viewBox="0 0 24 24"><path d="m3 16 13-13 5 5L8 21Z"/><path d="m7 12 2 2M11 8l2 2M15 4l2 2"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19h14"/></symbol>
+      <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></symbol>
+      <symbol id="i-chat" viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H7l-4 3 1.3-4.7A7.5 7.5 0 1 1 20 11.5Z"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5.5 12.5 4 4 9-9"/></symbol>
+      <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+      <symbol id="i-chev-l" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+      <symbol id="i-compare" viewBox="0 0 24 24"><rect x="3.5" y="5" width="7" height="14" rx="1.5"/><rect x="13.5" y="5" width="7" height="14" rx="1.5"/></symbol>
+      <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 5 0c0 1.7-2.5 2-2.5 3.8M12 17h.01"/></symbol>
+      <symbol id="i-material" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9Z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></symbol>
+      <symbol id="i-any" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></symbol>
+      <symbol id="i-parts" viewBox="0 0 48 48"><rect x="8" y="10" width="32" height="28" rx="3"/><rect x="14" y="17" width="8" height="6" rx="1"/><circle cx="31" cy="20" r="3"/><path d="M14 31h20"/></symbol>
+      <symbol id="i-din" viewBox="0 0 48 48"><rect x="5" y="8" width="38" height="32" rx="3"/><path d="M5 24h38"/><rect x="10" y="16" width="5" height="16" rx="1"/><rect x="17" y="16" width="5" height="16" rx="1"/><rect x="24" y="16" width="5" height="16" rx="1"/><rect x="31" y="16" width="8" height="16" rx="1"/></symbol>
+      <symbol id="i-panel" viewBox="0 0 48 48"><rect x="6" y="4" width="36" height="40" rx="3"/><path d="M6 17h36M6 30h36"/><rect x="11" y="8" width="4" height="6" rx=".5"/><rect x="17" y="8" width="4" height="6" rx=".5"/><rect x="23" y="8" width="4" height="6" rx=".5"/><rect x="11" y="21" width="4" height="6" rx=".5"/><rect x="17" y="21" width="4" height="6" rx=".5"/><rect x="23" y="21" width="12" height="6" rx=".5"/><path d="M11 37h26"/></symbol>
+    </defs>
+  </svg>
+
+  <header class="bx-header">
+    <div class="bx-wrap bx-header-in">
+      <a class="bx-logo" href="https://wellforces.co.nz"><img src="assets/WF_Logo_Horizontal-Full.svg" alt="Wellforces" width="150" height="34"></a>
+      <a class="bx-link" id="bx-header-ask" href="mailto:contact@wellforces.co.nz?subject=Boxco%20enquiry">Ask us<svg class="bx-i" aria-hidden="true"><use href="#i-chev"/></svg></a>
     </div>
-    <p class="bs-subtitle">Find the right Boxco plastic enclosure by size, lid, cover and material – then download the datasheet or ask us.</p>
   </header>
 
-  <main class="bs-main">
-    <!-- 2. Entry points -->
-    <section class="bs-entry" aria-label="How would you like to start?">
-      <button type="button" class="bs-entry-card" id="bs-go-filters">
-        <span class="bs-entry-title">I know what I need</span>
-        <span class="bs-entry-text">Go straight to the filters and the results table.</span>
-      </button>
-      <button type="button" class="bs-entry-card bs-entry-card--guided" id="bs-go-wizard" aria-controls="bs-wizard" aria-expanded="false">
-        <span class="bs-entry-title">Not sure? Help me choose</span>
-        <span class="bs-entry-text">Answer five quick questions and we'll recommend a box.</span>
-      </button>
+  <nav class="bx-steps" aria-label="Steps">
+    <div class="bx-wrap bx-steps-in">
+      <a href="#bx-use" data-step="use">Use</a>
+      <a href="#bx-series" data-step="series">Series</a>
+      <a href="#bx-size" data-step="size">Size</a>
+      <a href="#bx-result" data-step="result">Your box</a>
+    </div>
+  </nav>
+
+  <main>
+    <!-- 1. Use -->
+    <section class="bx-section bx-hero" id="bx-use" aria-labelledby="bx-h-use">
+      <div class="bx-wrap">
+        <p class="bx-kicker">Boxco enclosures</p>
+        <h1 id="bx-h-use">What is the box for?</h1>
+        <!-- Scene photos are AI mockup placeholders; replace with real photos before launch -->
+        <div class="bx-scenes" id="bx-scenes" role="group" aria-label="What is the box for?"></div>
+        <div class="bx-hero-links">
+          <a class="bx-link bx-link-lg" href="#bx-series" id="bx-know">I know what I need<svg class="bx-i" aria-hidden="true"><use href="#i-chev"/></svg></a>
+          <button type="button" class="bx-link bx-link-lg" id="bx-help-open">Not sure? Help me choose<svg class="bx-i" aria-hidden="true"><use href="#i-chev"/></svg></button>
+        </div>
+      </div>
     </section>
 
-    <!-- 4. Guided mode -->
-    <section class="bs-wizard" id="bs-wizard" hidden aria-labelledby="bs-wizard-title">
-      <div class="bs-wizard-head">
-        <h2 id="bs-wizard-title">Help me choose</h2>
-        <button type="button" class="bs-link-btn" id="bs-wizard-close">Close</button>
+    <!-- 2. Series -->
+    <section class="bx-section bx-grey" id="bx-series" aria-labelledby="bx-h-series">
+      <div class="bx-wrap">
+        <div class="bx-head-row">
+          <h2 id="bx-h-series">Pick a series</h2>
+          <div class="bx-seg" role="radiogroup" aria-label="Lid type" id="bx-closure"></div>
+        </div>
+        <div class="bx-series" id="bx-series-list" role="radiogroup" aria-label="Series"></div>
       </div>
-      <div class="bs-progress" aria-live="polite">
-        <div class="bs-progress-text" id="bs-progress-text"></div>
-        <div class="bs-progress-bar"><span id="bs-progress-fill"></span></div>
-      </div>
-      <div class="bs-wizard-questions" id="bs-wizard-questions"></div>
-      <div class="bs-wizard-actions">
-        <button type="button" class="bs-btn bs-btn--primary" id="bs-wizard-finish">See what we recommend</button>
-      </div>
-      <div class="bs-wizard-result" id="bs-wizard-result" hidden tabindex="-1"></div>
     </section>
 
-    <!-- 3. Filters -->
-    <section class="bs-filters" id="bs-filters" aria-labelledby="bs-filters-title">
-      <div class="bs-section-head">
-        <h2 id="bs-filters-title">Filter Boxco enclosures</h2>
-        <button type="button" class="bs-link-btn" id="bs-clear-all">Clear all</button>
+    <!-- 3. Size -->
+    <section class="bx-section" id="bx-size" aria-labelledby="bx-h-size">
+      <div class="bx-wrap">
+        <div class="bx-head-row">
+          <h2 id="bx-h-size">Pick a size</h2>
+          <div class="bx-seg" role="radiogroup" aria-label="Size band" id="bx-bands"></div>
+        </div>
+        <div class="bx-sizer">
+          <div class="bx-sizer-stage">
+            <svg id="bx-box-svg" viewBox="0 0 420 300" role="img" aria-label="Box outline to scale"></svg>
+          </div>
+          <div class="bx-sizer-read">
+            <p class="bx-sizer-series" id="bx-size-series"></p>
+            <p class="bx-dims" id="bx-dims" aria-live="polite"></p>
+            <p class="bx-dims-sub" id="bx-dims-sub"></p>
+          </div>
+          <div class="bx-rail">
+            <button type="button" class="bx-round" id="bx-size-prev" aria-label="Smaller size"><svg class="bx-i" aria-hidden="true"><use href="#i-minus"/></svg></button>
+            <input type="range" id="bx-size-range" min="0" max="0" value="0" step="1" aria-label="Size">
+            <button type="button" class="bx-round" id="bx-size-next" aria-label="Larger size"><svg class="bx-i" aria-hidden="true"><use href="#i-plus"/></svg></button>
+          </div>
+        </div>
+        <div class="bx-options">
+          <div class="bx-option">
+            <h3>Lid colour</h3>
+            <div class="bx-seg bx-seg-wide" role="radiogroup" aria-label="Lid colour" id="bx-lid"></div>
+          </div>
+          <div class="bx-option">
+            <h3>Material</h3>
+            <div class="bx-seg bx-seg-wide" role="radiogroup" aria-label="Material" id="bx-material"></div>
+          </div>
+        </div>
       </div>
-      <div class="bs-steps" id="bs-steps"></div>
-      <div class="bs-active" id="bs-active" aria-live="polite"></div>
     </section>
 
-    <!-- 5. Recommendation -->
-    <section class="bs-reco" id="bs-reco" aria-live="polite" aria-label="Recommendation"></section>
-
-    <!-- 6. Results -->
-    <section class="bs-results" id="bs-results" aria-labelledby="bs-results-title">
-      <div class="bs-section-head">
-        <h2 id="bs-results-title">Matching enclosures <span class="bs-count" id="bs-count"></span></h2>
-        <label class="bs-sort-mobile">Sort by
-          <select id="bs-sort-select">
-            <option value="volume:1">Size (smallest first)</option>
-            <option value="volume:-1">Size (largest first)</option>
-            <option value="plate:1">Mounting plate (smallest first)</option>
-            <option value="sku:1">SKU (A–Z)</option>
-            <option value="temp:-1">Max. temperature (highest first)</option>
-          </select>
-        </label>
+    <!-- 4. Result -->
+    <section class="bx-section bx-grey" id="bx-result" aria-labelledby="bx-h-result">
+      <div class="bx-wrap">
+        <h2 id="bx-h-result">Your box</h2>
+        <article class="bx-hero-card" id="bx-hero-card"></article>
+        <div class="bx-head-row bx-head-sm">
+          <h3>Matching boxes</h3>
+          <button type="button" class="bx-link" id="bx-restart">Start again<svg class="bx-i" aria-hidden="true"><use href="#i-chev"/></svg></button>
+        </div>
+        <div class="bx-matches" id="bx-matches"></div>
       </div>
-      <p class="bs-note">External dimensions with cover. Internal space is smaller – check the mounting plate size or the datasheet.</p>
-      <div class="bs-table-wrap">
-        <table class="bs-table" id="bs-table">
-          <thead><tr id="bs-thead-row"></tr></thead>
-          <tbody id="bs-tbody"></tbody>
-        </table>
-      </div>
-      <div class="bs-more" id="bs-more"></div>
     </section>
-
-    <!-- 7. Accessories -->
-    <section class="bs-acc" id="bs-acc" aria-labelledby="bs-acc-title"></section>
-
-    <!-- Speciality boxes -->
-    <details class="bs-other" id="bs-other">
-      <summary><span id="bs-other-title">Other Boxco boxes</span></summary>
-      <div id="bs-other-body"></div>
-    </details>
-
-    <!-- 8. Ask us -->
-    <section class="bs-ask" id="bs-ask" aria-labelledby="bs-ask-title"></section>
   </main>
 
-  <!-- 9. Footer (GUIDE-16) -->
-  <footer class="bs-footer">
-    <img class="bs-footer-logo" src="assets/WF_Logo_Horizontal-Full.svg" alt="Wellforces" width="150" height="30">
-    <p>For any inquiries, please contact us at <a href="mailto:contact@wellforces.co.nz">contact@wellforces.co.nz</a> or visit <a href="https://wellforces.co.nz">wellforces.co.nz</a>.</p>
-    <p class="bs-footer-meta" id="bs-meta"></p>
-  </footer>
+  <footer class="bx-footer"><div class="bx-wrap">Wellforces</div></footer>
 
-  <!-- 6. Compare bar -->
-  <div class="bs-comparebar" id="bs-comparebar" hidden role="region" aria-label="Selected enclosures"></div>
+  <!-- Compare tray -->
+  <div class="bx-tray" id="bx-tray" hidden>
+    <div class="bx-tray-in">
+      <div class="bx-tray-thumbs" id="bx-tray-thumbs"></div>
+      <span class="bx-tray-count" id="bx-tray-count"></span>
+      <button type="button" class="bx-link" id="bx-tray-clear">Clear</button>
+      <button type="button" class="bx-btn" id="bx-tray-open">Compare</button>
+    </div>
+  </div>
 
-  <!-- Compare view -->
-  <div class="bs-modal" id="bs-compare" hidden>
-    <div class="bs-modal-box" role="dialog" aria-modal="true" aria-labelledby="bs-compare-title" tabindex="-1">
-      <div class="bs-modal-head">
-        <h2 id="bs-compare-title">Compare enclosures</h2>
-        <button type="button" class="bs-btn bs-btn--ghost" id="bs-compare-close">Close</button>
+  <!-- Compare sheet -->
+  <div class="bx-overlay" id="bx-compare" hidden>
+    <div class="bx-sheet bx-sheet-compare" role="dialog" aria-modal="true" aria-labelledby="bx-h-compare">
+      <div class="bx-sheet-top">
+        <h2 id="bx-h-compare">Compare</h2>
+        <button type="button" class="bx-round" data-close aria-label="Close"><svg class="bx-i" aria-hidden="true"><use href="#i-close"/></svg></button>
       </div>
-      <div id="bs-compare-body"></div>
+      <div class="bx-compare-body" id="bx-compare-body"></div>
+    </div>
+  </div>
+
+  <!-- Guided help -->
+  <div class="bx-overlay" id="bx-help" hidden>
+    <div class="bx-sheet bx-sheet-help" role="dialog" aria-modal="true" aria-labelledby="bx-help-q">
+      <div class="bx-sheet-top">
+        <button type="button" class="bx-link" id="bx-help-back"><svg class="bx-i" aria-hidden="true"><use href="#i-chev-l"/></svg>Back</button>
+        <div class="bx-dots" id="bx-help-dots" aria-hidden="true"></div>
+        <button type="button" class="bx-round" data-close aria-label="Close"><svg class="bx-i" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </div>
+      <div class="bx-help-body">
+        <h2 id="bx-help-q"></h2>
+        <div class="bx-help-cards" id="bx-help-cards" role="radiogroup" aria-labelledby="bx-help-q"></div>
+      </div>
     </div>
   </div>
 </div>
