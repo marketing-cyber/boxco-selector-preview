@@ -122,21 +122,12 @@
 .boxco-selector .bx-facts li .bx-i { margin-top: -1px; }
 .boxco-selector .bx-facts li span { min-width: 0; }
 .boxco-selector .bx-sc .bx-facts { margin-top: 14px; }
+/* one plain-English line under the series name; min-height keeps the facts level across cards
+   (2 lines in the 2-column and mobile layouts, 3 lines in the narrower 4-column desktop cards) */
+.boxco-selector .bx-sc-line { margin: 8px 0 0; font-size: 16px; font-weight: 400; line-height: 1.4; color: var(--ink); min-height: 2.8em; text-wrap: pretty; }
+@media (min-width: 1025px) { .boxco-selector .bx-sc-line { min-height: 4.2em; } }
 
-/* Screw lid vs hinged lid: two quiet cards; clicking one sets the lid filter */
 .boxco-selector #bx-series .bx-head-row { margin-bottom: 28px; }
-.boxco-selector .bx-lidx { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 40px; }
-.boxco-selector .bx-lx { display: flex; align-items: center; gap: 22px; text-align: left; background: rgba(255,255,255,.6); border-radius: var(--r-md); padding: 22px 26px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.04); transition: background var(--ease), box-shadow var(--ease); }
-.boxco-selector .bx-lx:hover { background: #fff; }
-.boxco-selector .bx-lx[aria-pressed="true"] { background: #fff; box-shadow: var(--ring); }
-.boxco-selector .bx-lx-icon { width: 64px; height: 64px; border-radius: 18px; background: #EAF1F8; color: var(--blue); display: flex; align-items: center; justify-content: center; flex: none; }
-.boxco-selector .bx-lx-icon .bx-i { width: 34px; height: 34px; stroke-width: 1.5; }
-.boxco-selector .bx-lx-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.boxco-selector .bx-lx-title { font-size: 20px; font-weight: 600; color: var(--deep); letter-spacing: -0.01em; }
-.boxco-selector .bx-lx-use, .boxco-selector .bx-lx-points span { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; color: var(--muted); white-space: nowrap; }
-.boxco-selector .bx-lx-points { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 4px; }
-.boxco-selector .bx-lx .bx-i { color: var(--blue); }
-.boxco-selector .bx-lx-use .bx-i, .boxco-selector .bx-lx-points .bx-i { width: 18px; height: 18px; }
 
 /* Material facts (follow the selected material) */
 .boxco-selector .bx-mfacts { list-style: none; margin: 14px 0 0; padding: 0 4px; display: flex; flex-wrap: wrap; gap: 6px 22px; min-height: 24px; }
@@ -145,14 +136,59 @@
 
 /* 3. Size */
 .boxco-selector .bx-sizer { background: var(--surface); border-radius: var(--r-lg); padding: 48px 56px 44px; display: grid; grid-template-columns: 1.1fr 1fr; grid-template-areas: "stage read" "rail rail"; gap: 24px 48px; align-items: center; }
-.boxco-selector .bx-sizer-stage { grid-area: stage; display: flex; align-items: center; justify-content: center; min-height: 300px; }
-.boxco-selector .bx-sizer-stage svg { width: 100%; max-width: 440px; height: auto; overflow: visible; }
-.boxco-selector .bx-sizer-stage .bx-box-face { stroke: var(--blue); stroke-width: 1.75; stroke-linejoin: round; transition: all 260ms cubic-bezier(.25,.1,.25,1); }
-.boxco-selector .bx-sizer-read { grid-area: read; }
+.boxco-selector .bx-sizer-stage { grid-area: stage; align-self: start; }
+/* real PIM photo of the selected size: fixed-height white tile so the layout never jumps.
+   PIM photos are square with a baked-in logo band (top ~12%) and SKU text (bottom right).
+   The square shows 12.5%–98% of the photo height, so the whole box stays visible, and a white
+   patch covers the SKU text corner (it can name a different SKU when a fallback photo is shown). */
+.boxco-selector .bx-size-photo { position: relative; height: 340px; background: #fff; border-radius: var(--r-md); overflow: hidden; }
+.boxco-selector .bx-size-shot { position: absolute; left: 50%; top: -14.6%; height: 117%; aspect-ratio: 1; transform: translateX(-50%); }
+.boxco-selector .bx-size-shot img { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; }
+/* SKU patch: a soft-edged mask over the printed SKU (bottom right), not a white block, so it has no
+   visible edge on photos with an off-white background and never cuts a product corner hard */
+.boxco-selector .bx-size-shot img {
+  -webkit-mask-image: linear-gradient(#000, #000), radial-gradient(40% 9% at 75% 95%, #000 72%, transparent 100%);
+  -webkit-mask-composite: xor;
+  mask-image: linear-gradient(#000, #000), radial-gradient(40% 9% at 75% 95%, #000 72%, transparent 100%);
+  mask-composite: exclude;
+}
+.boxco-selector .bx-size-photo img:not([src]) { visibility: hidden; }
+/* image failed and no photo of the same series to keep: neutral light tile */
+.boxco-selector .bx-size-photo.is-none { background: var(--surface); box-shadow: inset 0 0 0 1px #E8E8ED; }
+.boxco-selector .bx-size-none { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; font-size: 15px; font-weight: 500; color: var(--muted); }
+.boxco-selector .bx-size-none[hidden] { display: none; }
+/* photo of another series loading: same light tile, no text, a slow soft pulse */
+.boxco-selector .bx-size-photo.is-loading { animation: bx-photo-pulse 1.6s ease-in-out infinite; }
+@keyframes bx-photo-pulse { 0%, 100% { background-color: var(--surface); } 50% { background-color: #EDEDF0; } }
+@media (prefers-reduced-motion: reduce) { .boxco-selector .bx-size-photo.is-loading { animation: none; } }
+.boxco-selector .bx-size-photo .bx-range-pill { left: 12px; bottom: 12px; }
+.boxco-selector .bx-sizer-read { grid-area: read; align-self: center; }
 .boxco-selector .bx-sizer-series { font-size: 18px; color: var(--muted); font-weight: 500; }
 .boxco-selector .bx-dims { font-size: 52px; font-weight: 650; letter-spacing: -0.025em; color: var(--deep); line-height: 1.1; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.boxco-selector .bx-dims-long { font-size: 42px; }
 .boxco-selector .bx-dims small { font-size: .5em; font-weight: 500; color: var(--muted); letter-spacing: 0; margin-left: 4px; }
-.boxco-selector .bx-dims-sub { font-size: 16px; color: var(--muted); margin-top: 10px; }
+/* two short lines under the dims: everyday size and what it suits, then the Compare size toggle.
+   Desktop: the toggle sits on the first line, right after the comparison line (it never wraps:
+   the comparison text column shrinks first). Mobile: comparison, Suits, toggle, stacked. */
+.boxco-selector .bx-size-lines { display: grid; grid-template-columns: minmax(0, max-content) auto; grid-template-areas: "like btn" "suits suits"; justify-content: start; align-items: center; column-gap: 12px; margin-top: 14px; }
+.boxco-selector .bx-size-like { grid-area: like; margin: 0; font-size: 17px; color: var(--ink); }
+.boxco-selector .bx-size-suits { grid-area: suits; margin: 2px 0 0; font-size: 17px; color: var(--muted); }
+.boxco-selector .bx-hint-btn { grid-area: btn; justify-self: start; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px 0 10px; margin: -4px 0; border-radius: 999px; color: var(--blue); font-size: 15px; font-weight: 500; transition: background var(--ease), color var(--ease); }
+.boxco-selector .bx-hint-btn .bx-i { width: 18px; height: 18px; }
+.boxco-selector .bx-hint-btn:hover { background: #EAF1F8; color: var(--deep); }
+.boxco-selector .bx-hint-btn[aria-expanded="true"] { background: #EAF1F8; color: var(--deep); }
+.boxco-selector .bx-hint { margin-top: 18px; background: #fff; border-radius: var(--r-md); padding: 20px 20px 14px; animation: bx-fade 200ms ease; }
+.boxco-selector .bx-hint-fig { position: relative; padding-bottom: 26px; }
+.boxco-selector .bx-hint-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.boxco-selector .bx-hint-svg * { vector-effect: non-scaling-stroke; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.boxco-selector .bx-hint-base { stroke: #D2D2D7; fill: none; }
+.boxco-selector .bx-hint-box rect, .boxco-selector .bx-hint-box path { stroke: var(--blue); fill: none; }
+.boxco-selector .bx-hint-box rect { fill: #EAF1F8; }
+.boxco-selector .bx-hint-obj > :not([data-part]) { stroke: var(--grey); fill: none; }
+.boxco-selector .bx-hint-obj .f { fill: #F5F5F7; }
+.boxco-selector .bx-hint-label { position: absolute; bottom: 0; transform: translateX(-50%); font-size: 14px; font-weight: 500; color: var(--muted); white-space: nowrap; line-height: 1.3; }
+.boxco-selector .bx-hint-label-box { color: var(--blue); }
+.boxco-selector .bx-hint-note { font-size: 14px; color: var(--grey); margin-top: 10px; text-align: center; }
 .boxco-selector .bx-rail { grid-area: rail; display: flex; align-items: center; gap: 18px; }
 .boxco-selector .bx-rail .bx-round { background: #fff; }
 .boxco-selector .bx-rail .bx-round:hover { background: var(--track); }
@@ -286,18 +322,19 @@
   .boxco-selector .bx-sc h3 { font-size: 24px; }
   .boxco-selector .bx-sc { flex-basis: 84%; padding: 22px 18px 24px; }
   .boxco-selector .bx-facts li { font-size: 15px; gap: 9px; }
+  .boxco-selector .bx-sc-line { font-size: 15px; margin-top: 6px; }
 
   .boxco-selector #bx-series .bx-head-row { margin-bottom: 20px; }
-  .boxco-selector .bx-lidx { grid-template-columns: 1fr; gap: 10px; margin-bottom: 24px; }
-  .boxco-selector .bx-lx { padding: 14px 16px; gap: 14px; align-items: flex-start; }
-  .boxco-selector .bx-lx-icon { width: 48px; height: 48px; border-radius: 14px; }
-  .boxco-selector .bx-lx-icon .bx-i { width: 28px; height: 28px; }
-  .boxco-selector .bx-lx-title { font-size: 18px; }
-  .boxco-selector .bx-lx-points { gap: 2px 16px; margin-top: 2px; }
 
   .boxco-selector .bx-sizer { grid-template-columns: 1fr; grid-template-areas: "read" "stage" "rail"; padding: 28px 20px 24px; gap: 8px; border-radius: 24px; }
-  .boxco-selector .bx-sizer-stage { min-height: 0; padding: 16px 12px 4px; }
+  .boxco-selector .bx-sizer-stage { padding: 12px 0 4px; }
+  .boxco-selector .bx-size-photo { height: 240px; }
   .boxco-selector .bx-sizer-read { text-align: center; }
+  .boxco-selector .bx-size-lines { grid-template-columns: 1fr; grid-template-areas: "like" "suits" "btn"; justify-content: stretch; margin-top: 10px; }
+  .boxco-selector .bx-size-like { font-size: 16px; }
+  .boxco-selector .bx-size-suits { font-size: 16px; }
+  .boxco-selector .bx-hint-btn { justify-self: center; margin: 4px 0 -4px; }
+  .boxco-selector .bx-hint { margin-top: 12px; padding: 16px 12px 12px; }
   .boxco-selector .bx-dims { font-size: clamp(24px, 7.6vw, 32px); white-space: nowrap; }
   .boxco-selector .bx-rail { gap: 10px; }
   .boxco-selector .bx-options { grid-template-columns: 1fr; gap: 28px; margin-top: 36px; }
@@ -339,6 +376,14 @@
 @media (min-width: 721px) {
   .boxco-selector .bx-hc-text { text-align: center; display: flex; flex-direction: column; gap: 14px; }
   .boxco-selector .bx-hc-sub { margin-top: -10px; }
+}
+/* series cards in the grid layouts: photo / name / line / facts share rows across cards,
+   so the line and the first fact start at the same height even when a line wraps more */
+@supports (grid-template-rows: subgrid) {
+  @media (min-width: 721px) {
+    .boxco-selector .bx-sc { display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: 0; align-content: start; }
+    .boxco-selector .bx-sc .bx-facts { align-content: start; }
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .boxco-selector *, .boxco-selector *::before, .boxco-selector *::after { animation: none !important; transition: none !important; }
