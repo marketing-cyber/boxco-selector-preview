@@ -1,13 +1,13 @@
-/* Boxco enclosure selector, survey version of design C (one question per screen).
-   Plain vanilla JS. Only data source: ../data/boxco_snapshot.json (group == "main").
+/* Boxco enclosure selector, survey version of design C (one question per screen), v2.
+   Plain vanilla JS. Data: ../data/boxco_snapshot.json (group == "main"); pictures: ../data/v2_media.json.
    Everything that decides the recommended box (data prepare, normalize, chosenBox, setSeries,
    setClosure, chooseScene, the lid / material fallbacks) is copied unchanged from design C's app.js,
-   so the same choices give the same SKU. */
+   so the same choices give the same SKU. v2 only changes what is shown and how. */
 (function () {
   "use strict";
 
-  // Online order link. Empty = not connected: the "Order" button is a marked placeholder.
-  // Fill in a real URL later and the button becomes a normal link (opens in a new tab).
+  // Online order link. Empty = not connected: no Order link at all on the end screen.
+  // Fill in a real URL later and a quiet "Order online" link appears (opens in a new tab).
   var ORDER_URL = "";
 
   var CONTACT_SALES_URL = "https://wellforces.co.nz/pages/contact";
@@ -17,8 +17,10 @@
   var ROOT = document.getElementById("boxco-selector");
   var BASE = "../";                       // the survey lives in /survey/, data and assets one level up
   var DATA_URL = BASE + "data/boxco_snapshot.json";
+  var MEDIA_URL = BASE + "data/v2_media.json";
   var CONTACT = "contact@wellforces.co.nz";
   var AUTO_ADVANCE_MS = 250;
+  var Q2_MIN_SHARE = 0.18;                // Q2: smallest box at least 18% of the card width, else sqrt
 
   var SERIES_ORDER = ["boxco_s", "boxco_m", "boxco_p", "boxco_q"];
   var BANDS = ["small", "medium", "large"];
@@ -27,19 +29,12 @@
   var MATERIAL_LABEL = { abs: "ABS", pc: "Polycarbonate" };
   var CLOSURE_LABEL = { screw: "Screw lid", hinge: "Hinged lid" };
 
-  // Series facts (verified, Mackenzie approved 2026-12-17). Max 3 per card. (same as design C)
-  var SERIES_FACTS = {
-    boxco_s: [["i-screws", "4 corner screws"], ["i-ruler", "range"]],
-    boxco_m: [["i-ruler", "range"]],
-    boxco_p: [["i-latch", "Hinge, stainless steel latches"], ["i-roof", "Rain roof"], ["i-ruler", "range"]],
-    boxco_q: [["i-plate", "Mounting plate with grey lid"], ["i-material", "ABS only"], ["i-ruler", "range"]]
-  };
-  // One plain-English line per series (same as design C)
-  var SERIES_LINE = {
-    boxco_s: "Opens with a screwdriver. Good if you hardly ever open it.",
-    boxco_m: "Screw lid, with a sunken top made for a keypad or buttons.",
-    boxco_p: "Flips open by hand, no tools. Good if you open it often.",
-    boxco_q: "Opens by hand like the P Series, with plastic hinges and latches."
+  // Series cards: one pictogram + one short line each (Mackenzie approved, survey v2)
+  var SERIES_CARD = {
+    boxco_s: { icon: "l-screw", line: "Screw lid" },
+    boxco_m: { icon: "l-keypad", line: "Keypad lid" },
+    boxco_p: { icon: "l-metal", line: "Opens by hand + metal latches" },
+    boxco_q: { icon: "l-plastic", line: "Opens by hand + plastic latches" }
   };
   var MATERIAL_FACTS = {
     abs: [["i-thermo", "Up to 70&nbsp;°C"]],
@@ -67,8 +62,7 @@
     lid: "grey",
     material: "abs",
     closure: "any",
-    pickedSku: null,   // kept for parity with design C's chosenBox(); the survey never sets it
-    hintOpen: false
+    pickedSku: null    // kept for parity with design C's chosenBox(); the survey never sets it
   };
 
   /* ---------- survey flow ---------- */
@@ -81,47 +75,30 @@
   ];
   var RESULT = 4;
   var flow = {
-    step: 0,            // 0..3 = questions, 4 = Your box
-    token: 0,           // bumps on every screen change; a pending auto-advance only runs if it still matches
-    timer: null,        // the one pending auto-advance (null when idle)
-    seriesChosen: false // question 2 has an answer (a series card was picked, or a scene suggested one)
+    step: 0,             // 0..3 = questions, 4 = Your box
+    token: 0,            // bumps on every screen change; a pending auto-advance only runs if it still matches
+    timer: null,         // the one pending auto-advance (null when idle)
+    seriesChosen: false, // question 2 has an answer (a series card was picked, or a scene suggested one)
+    seriesPicked: false  // a series was picked on question 2 itself (card or Not sure yet)
   };
 
-  var boxes = [], bySku = {}, seriesInfo = {};
+  var boxes = [], bySku = {}, seriesInfo = {}, MEDIA = {};
 
-  /* ---------- helpers (design C) ---------- */
+  /* ---------- helpers ---------- */
   function $(id) { return document.getElementById(id); }
+  function qsa(sel, el) { return [].slice.call((el || document).querySelectorAll(sel)); }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function icon(id, cls) { return '<svg class="bx-i' + (cls ? " " + cls : "") + '" aria-hidden="true"><use href="#' + id + '"/></svg>'; }
   function dimsKey(d) { return d.join("x"); }
   function dimsText(d) { return d[0] + " × " + d[1] + " × " + d[2]; }
-  function photo(box, alt, eager, noPill) {
-    var range = !noPill && isRangePhoto(box);
-    return '<div class="bx-photo"><img src="' + esc(box.image) + '" alt="' + esc(alt || ("Boxco " + box.sku)) + (range ? " (range photo)" : "") + '"' +
-      (eager ? "" : ' loading="lazy"') + ' decoding="async">' +
-      (range ? '<span class="bx-range-pill" aria-hidden="true">Range photo</span>' : "") + '</div>';
-  }
   function skuRank(a, b) { return a.sku.length - b.sku.length || (a.sku < b.sku ? -1 : 1); }
+  function longSide(d) { return Math.max(d[0], d[1]); }   // longer footprint side: the width a picture is drawn at
+  function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
 
-  // Generic PIM photos (same rule as design C)
-  var rangePhotoSkus = {};
-  function photoFile(url) { var m = /\/[0-9a-f]{40}_([^\/?#]+)$/i.exec(url || ""); return m ? m[1].toLowerCase() : null; }
-  function markRangePhotos(list) {
-    var groups = {};
-    list.forEach(function (b) { var f = photoFile(b.image); if (f) (groups[f] = groups[f] || []).push(b); });
-    Object.keys(groups).forEach(function (f) {
-      var g = groups[f], dims = {}, lids = {};
-      g.forEach(function (b) { dims[dimsKey(b.dims)] = 1; lids[b.cover] = 1; });
-      if (Object.keys(dims).length > 1 || Object.keys(lids).length > 1) g.forEach(function (b) { rangePhotoSkus[b.sku] = true; });
-    });
-  }
-  function isRangePhoto(b) { return !!(b && rangePhotoSkus[b.sku]); }
-
-  /* ---------- data (design C) ---------- */
+  /* ---------- data (design C; the photo-only parts are gone, v2 pictures come from v2_media.json) ---------- */
   function prepare(all) {
     boxes = all.filter(function (b) { return b.group === "main" && SERIES_ORDER.indexOf(b.series) !== -1; });
     boxes.forEach(function (b) { bySku[b.sku] = b; });
-    markRangePhotos(boxes);
     SERIES_ORDER.forEach(function (s) {
       var list = boxes.filter(function (b) { return b.series === s; });
       var sizeMap = {};
@@ -133,13 +110,6 @@
         .sort(function (a, b) { return a.volume - b.volume || (a.key < b.key ? -1 : 1); });
       var longest = list.map(function (b) { return Math.max.apply(null, b.dims); });
       var closures = {}; list.forEach(function (b) { closures[b.closure] = true; });
-      var mid = sizes[Math.floor(sizes.length / 2)].volume;
-      var reps = list.filter(function (b) { return b.cover === "grey" && b.material === "abs" && b.image && !isRangePhoto(b); });
-      if (!reps.length) reps = list.filter(function (b) { return b.image && !isRangePhoto(b); });
-      if (!reps.length) reps = list.filter(function (b) { return b.cover === "grey"; });
-      reps.sort(function (a, b) {
-        return Math.abs(Math.log(a.volume / mid)) - Math.abs(Math.log(b.volume / mid));
-      });
       seriesInfo[s] = {
         id: s,
         label: list[0].series_label,
@@ -147,8 +117,7 @@
         sizes: sizes,
         closure: Object.keys(closures)[0],
         minLong: Math.min.apply(null, longest),
-        maxLong: Math.max.apply(null, longest),
-        rep: reps[0]
+        maxLong: Math.max.apply(null, longest)
       };
     });
   }
@@ -185,159 +154,93 @@
     return currentSize().boxes.filter(function (b) { return b.cover === state.lid && b.material === state.material; }).sort(skuRank)[0];
   }
 
+  /* ---------- v2 pictures ---------- */
+  // One picture per series size: the photo with the wanted lid, else the photo with the other lid
+  // (with a small pill), else the front-view drawing (labelled "Drawing").
+  function mediaEntry(series, dims) { return MEDIA[series + "|" + dimsKey(dims)] || {}; }
+  function pack(e, kind, note, lid) {
+    return { src: BASE + e.file, w: e.w, h: e.h, ar: e.h / e.w, kind: kind, note: note, lid: lid, sku: e.sku };
+  }
+  function mediaFor(series, dims, lid) {
+    var m = mediaEntry(series, dims), other = lid === "transparent" ? "grey" : "transparent";
+    if (m[lid]) return pack(m[lid], "photo", "", lid);
+    if (m[other]) return pack(m[other], "photo", other === "transparent" ? "Shown with clear lid" : "Shown with grey lid", other);
+    if (m.drawing) return pack(m.drawing, "drawing", "Drawing", null);
+    return null;
+  }
+  function hasPhoto(series, dims) { var m = mediaEntry(series, dims); return !!(m.grey || m.transparent); }
+  // tallest picture of a size (any lid), so a fixed scale leaves room for whichever picture is shown
+  function maxAr(series, dims) {
+    var m = mediaEntry(series, dims), a = 0;
+    ["grey", "transparent", "drawing"].forEach(function (k) { if (m[k]) a = Math.max(a, m[k].h / m[k].w); });
+    return a || 1;
+  }
+  function altFor(series, dims, md) {
+    return "Boxco " + seriesInfo[series].label + " enclosure, " + dimsText(dims) + " mm" + (md.kind === "drawing" ? ", drawing" : md.note ? ", " + md.note.toLowerCase() : "");
+  }
+  // a product picture; its size in px is set by the layout functions (data-mm = longer footprint side)
+  function prodHtml(series, dims, md, extra) {
+    if (!md) return "";
+    return '<span class="sv-prod' + (md.kind === "drawing" ? " is-drawing" : "") + '" data-mm="' + longSide(dims) + '" data-ar="' + md.ar.toFixed(4) + '"' + (extra || "") + '>' +
+      '<img src="' + esc(md.src) + '" alt="' + esc(altFor(series, dims, md)) + '" width="' + md.w + '" height="' + md.h + '" decoding="async" draggable="false"></span>';
+  }
+  function tagHtml(md) {
+    if (!md || !md.note) return "";
+    return '<span class="sv-tag' + (md.kind === "drawing" ? " sv-tag-drawing" : "") + '">' + esc(md.note) + '</span>';
+  }
+
   /* ---------- render: Q1 scenes ---------- */
   function renderScenes() {
     $("bx-scenes").innerHTML = Object.keys(SCENE_SUGGESTIONS).map(function (k) {
       var s = SCENE_SUGGESTIONS[k];
-      return '<button type="button" class="bx-scene" role="radio" aria-checked="' + (state.scene === k) + '" data-scene="' + k + '">' +
-        '<span class="bx-scene-img"><img src="' + BASE + s.img + '" alt="' + esc(s.label) + '">' +
-        '<span class="bx-tick">' + icon("i-check") + '</span></span>' +
-        '<span class="bx-scene-label">' + esc(s.label) + '</span></button>';
+      return '<button type="button" class="sv-scene" role="radio" aria-checked="' + (state.scene === k) + '" data-scene="' + k + '">' +
+        '<span class="sv-scene-img"><img src="' + BASE + s.img + '" alt="" decoding="async"></span>' +
+        '<span class="sv-tick">' + icon("i-check") + '</span>' +
+        '<span class="sv-scene-label">' + esc(s.label) + '</span></button>';
     }).join("");
   }
 
-  /* ---------- render: Q2 series (design C) ---------- */
+  /* ---------- render: Q2 series ---------- */
+  function seriesAllowed(s) { return state.closure === "any" || seriesInfo[s].closure === state.closure; }
   function renderClosure() {
     var opts = [["screw", "Screw lid"], ["hinge", "Hinged lid"], ["any", "Any"]];
     $("bx-closure").innerHTML = opts.map(function (o) {
       return '<button type="button" role="radio" aria-checked="' + (state.closure === o[0]) + '" data-closure="' + o[0] + '">' + o[1] + '</button>';
     }).join("");
   }
+  // the size shown on a series card: the scene's band if a scene was picked, else the median-volume size with a photo
+  function cardSize(s) {
+    var si = seriesInfo[s];
+    if (state.scene) return si.sizes[bandIndex(SCENE_SUGGESTIONS[state.scene].band, si.sizes.length)];
+    var withPhoto = si.sizes.filter(function (z) { return hasPhoto(s, z.dims); });
+    return withPhoto[Math.floor(withPhoto.length / 2)] || si.sizes[Math.floor(si.sizes.length / 2)];
+  }
+  var seriesKey = "";
   function renderSeries() {
     var suggested = state.scene ? SCENE_SUGGESTIONS[state.scene].series : null;
-    $("bx-series-list").innerHTML = SERIES_ORDER.map(function (s) {
-      var si = seriesInfo[s];
-      var hidden = state.closure !== "any" && si.closure !== state.closure;
+    var key = [state.scene, state.closure].join("|");
+    if (key !== seriesKey) {
+      seriesKey = key;
+      $("bx-series-list").innerHTML = SERIES_ORDER.map(function (s) {
+        var si = seriesInfo[s], sz = cardSize(s), md = mediaFor(s, sz.dims, "grey"), c = SERIES_CARD[s];
+        var off = !seriesAllowed(s);
+        return '<button type="button" class="sv-sc bx-sc" role="radio" aria-checked="false" data-series="' + s + '"' +
+          (off ? ' disabled aria-disabled="true"' : "") + ' aria-label="' + esc(si.label + ", " + c.line) + '">' +
+          (suggested === s ? '<span class="sv-badge">Suggested</span>' : "") +
+          '<span class="sv-tick">' + icon("i-check") + '</span>' +
+          '<span class="sv-stage sv-stage-card">' + (md && md.kind === "drawing" ? tagHtml(md) : "") +
+          '<span class="sv-row"><span class="sv-item">' + prodHtml(s, sz.dims, md, ' data-size="' + sz.key + '"') + '</span></span></span>' +
+          '<span class="sv-sc-text"><span class="sv-sc-name">' + icon(c.icon, "sv-lidicon") + '<span>' + esc(si.label) + '</span></span>' +
+          '<span class="sv-sc-line">' + esc(c.line) + '</span></span></button>';
+      }).join("");
+    }
+    qsa("#bx-series-list .sv-sc").forEach(function (b) {
       // before a series is picked nothing shows as chosen (the default S is not an answer yet)
-      var checked = flow.seriesChosen && state.series === s;
-      return '<button type="button" class="bx-sc" role="radio" aria-checked="' + checked + '" data-series="' + s + '"' + (hidden ? " hidden" : "") + '>' +
-        (suggested === s ? '<span class="bx-badge">Suggested</span>' : "") +
-        '<span class="bx-tick">' + icon("i-check") + '</span>' +
-        (isRangePhoto(si.rep) ? '<div class="bx-photo bx-photo-none"><p class="bx-size-none">Photo coming soon</p></div>'
-          : photo(si.rep, "Boxco " + si.label + " enclosure", true)) +
-        '<h3>' + esc(si.label) + '</h3>' +
-        '<p class="bx-sc-line">' + esc(SERIES_LINE[s]) + '</p>' +
-        '<ul class="bx-facts">' +
-        SERIES_FACTS[s].map(function (f) {
-          return '<li>' + icon(f[0]) + '<span>' + (f[1] === "range" ? si.minLong + '–' + si.maxLong + ' mm' : esc(f[1])) + '</span></li>';
-        }).join("") +
-        '</ul></button>';
-    }).join("");
+      b.setAttribute("aria-checked", String(flow.seriesChosen && state.series === b.dataset.series));
+    });
   }
 
-  /* ---------- render: Q3 size (design C) ---------- */
-  function ownPhoto(b) { return !!(b && b.image && !isRangePhoto(b)); }
-  function sizePhoto(sz) {
-    var own = sz.boxes.filter(ownPhoto).sort(skuRank);
-    var cb = chosenBox();
-    if (ownPhoto(cb)) return { box: cb, how: "exact" };
-    var pick = own.filter(function (b) { return b.cover === state.lid && b.material === state.material; })[0];
-    if (pick) return { box: pick, how: "exact" };
-    pick = own.filter(function (b) { return b.cover === state.lid; })[0];
-    if (pick) return { box: pick, how: "exact-lid" };
-    pick = own.filter(function (b) { return b.material === state.material; })[0] || own[0];
-    if (pick) return { box: pick, how: "other-lid" };
-    var near = function (lid) {
-      var best = null;
-      info().sizes.forEach(function (s) {
-        if (s === sz) return;
-        var c = s.boxes.filter(function (b) { return ownPhoto(b) && (!lid || b.cover === lid); })
-          .sort(function (x, y) { return (x.material === state.material ? 0 : 1) - (y.material === state.material ? 0 : 1) || skuRank(x, y); })[0];
-        if (!c) return;
-        var d = Math.abs(Math.log(s.volume / sz.volume));
-        if (!best || d < best.d) best = { box: c, d: d };
-      });
-      return best && best.box;
-    };
-    pick = near(state.lid);
-    if (pick) return { box: pick, how: "near" };
-    pick = near(null);
-    if (pick) return { box: pick, how: "near-any" };
-    // survey: never fall back to a multi-box range photo; show "Photo coming soon" instead
-    return { box: null, how: "none" };
-  }
-  // Q4 + end screen: the same photo choice and pill as question 3 (sizePhoto + photoPill),
-  // so all three screens show the same single-box photo for the same answers.
-  function surveyPhoto(id, eager) {
-    var p = sizePhoto(currentSize()), b = p.box, cb = chosenBox();
-    var attrs = ' id="' + id + '" data-how="' + p.how + '" data-chosen="' + esc(cb.sku) + '" data-lid="' + esc(cb.cover) + '"';
-    if (!b) return '<div class="bx-photo bx-photo-none"' + attrs + ' data-sku="" data-pill=""><p class="bx-size-none">Photo coming soon</p></div>';
-    var pill = photoPill(b);
-    return '<div class="bx-photo"' + attrs + ' data-sku="' + esc(b.sku) + '" data-pill="' + esc(pill) + '">' +
-      '<img src="' + esc(b.image) + '" alt="' + esc("Boxco " + b.series_label + " " + b.sku + (pill ? " (" + pill.toLowerCase() + ")" : "")) + '"' +
-      (eager ? "" : ' loading="lazy"') + ' decoding="async">' +
-      (pill ? '<span class="bx-range-pill" aria-hidden="true">' + esc(pill) + '</span>' : "") + '</div>';
-  }
-  function photoPill(b) {
-    if (b.series !== state.series) return "Similar box shown";
-    if (isRangePhoto(b)) return "Range photo";
-    var sameSize = dimsKey(b.dims) === currentSize().key, sameLid = b.cover === state.lid;
-    if (sameSize && sameLid) return "";
-    if (!sameSize && !sameLid) return "Similar box shown";
-    return sameSize ? (b.cover === "transparent" ? "Clear lid shown" : "Grey lid shown") : "Similar size shown";
-  }
-  var sizeImgWant = null;
-  function showSizePhoto(b, how) {
-    var img = $("bx-size-img"), fig = $("bx-size-photo"), pill = photoPill(b);
-    img.src = b.image;
-    img.alt = "Boxco " + b.series_label + " " + b.sku + (pill ? " (" + pill.toLowerCase() + ")" : "");
-    img.hidden = false;
-    $("bx-size-none").hidden = true;
-    $("bx-size-pill").textContent = pill;
-    $("bx-size-pill").hidden = !pill;
-    fig.setAttribute("data-how", how);
-    fig.setAttribute("data-sku", b.sku);
-    fig.setAttribute("data-series", b.series);
-    fig.setAttribute("data-pill", pill);
-    fig.classList.remove("is-none", "is-loading");
-    fig.removeAttribute("data-error");
-  }
-  function showLoadingPhoto() {
-    var img = $("bx-size-img"), fig = $("bx-size-photo");
-    img.removeAttribute("src"); img.alt = ""; img.hidden = true;
-    $("bx-size-none").hidden = true;
-    $("bx-size-pill").hidden = true; $("bx-size-pill").textContent = "";
-    fig.setAttribute("data-how", "loading");
-    fig.setAttribute("data-sku", ""); fig.setAttribute("data-series", ""); fig.setAttribute("data-pill", "");
-    fig.classList.add("is-none", "is-loading");
-  }
-  function showNoPhoto() {
-    var img = $("bx-size-img"), fig = $("bx-size-photo");
-    img.removeAttribute("src"); img.alt = ""; img.hidden = true;
-    $("bx-size-none").hidden = false;
-    $("bx-size-pill").hidden = true;
-    fig.setAttribute("data-how", "none");
-    fig.setAttribute("data-sku", ""); fig.setAttribute("data-series", ""); fig.setAttribute("data-pill", "");
-    fig.classList.add("is-none"); fig.classList.remove("is-loading");
-  }
-  function renderSizePhoto() {
-    var sz = currentSize(), p = sizePhoto(sz), b = p.box, fig = $("bx-size-photo");
-    fig.setAttribute("data-chosen", chosenBox().sku);
-    if (!b) { sizeImgWant = null; fig.setAttribute("data-want", ""); fig.setAttribute("data-want-sku", ""); return showNoPhoto(); }
-    fig.setAttribute("data-want", b.image);
-    fig.setAttribute("data-want-sku", b.sku);
-    fig.setAttribute("data-want-how", p.how);
-    var shown = bySku[fig.getAttribute("data-sku")];
-    if (fig.getAttribute("data-sku") === b.sku && $("bx-size-img").getAttribute("src") === b.image) { sizeImgWant = b.image; return showSizePhoto(b, p.how); }
-    if (shown && shown.series === state.series && !fig.classList.contains("is-none")) showSizePhoto(shown, fig.getAttribute("data-how"));
-    else showLoadingPhoto();
-    sizeImgWant = b.image;
-    var pre = new Image();
-    pre.decoding = "async";
-    pre.onload = function () {
-      if (sizeImgWant !== b.image) return;
-      showSizePhoto(b, p.how);
-    };
-    pre.onerror = function () {
-      if (sizeImgWant !== b.image) return;
-      var prev = bySku[fig.getAttribute("data-sku")];
-      if (prev && prev.series === state.series && !fig.classList.contains("is-none")) showSizePhoto(prev, fig.getAttribute("data-how"));
-      else showNoPhoto();
-      fig.setAttribute("data-error", b.image);
-    };
-    pre.src = b.image;
-  }
-
+  /* ---------- render: Q3 size ---------- */
   /* Everyday size line (design C) */
   var EVERYDAY = [
     { id: "cards",    name: "deck of cards",     label: "Deck of cards",     mm: [63, 88, 20],    front: [88, 20] },
@@ -384,8 +287,7 @@
   }
   function suits(dims) { return SUITS_TEXT[suitsKey(dims)]; }
 
-  /* Compare size drawing (design C) */
-  var HINT_ASPECT = [2, 4];
+  /* Everyday object drawing (design C, front view) */
   function objectSvg(o, x, y0, w, h) {
     var t = y0 - h, cx = x + w / 2, r = function (a, b, c, d, rx, cls) {
       return '<rect x="' + a.toFixed(1) + '" y="' + b.toFixed(1) + '" width="' + c.toFixed(1) + '" height="' + d.toFixed(1) + '" rx="' + (rx || 0).toFixed(1) + '"' + (cls ? ' class="' + cls + '"' : "") + '/>';
@@ -435,51 +337,25 @@
           ln(x + w * 0.67, bodyTop + h * 0.07, x + w * 0.67, bodyBot - h * 0.07);
     }
   }
-  function placeHintLabels(panel) {
-    var fig = panel.querySelector(".bx-hint-fig"); if (!fig || panel.hidden) return;
-    var W = fig.clientWidth, gap = 12;
-    if (!W) return;   // screen not shown yet; placed again when question 3 opens
-    var it = [].slice.call(fig.querySelectorAll(".bx-hint-label")).map(function (l) {
-      var w = l.offsetWidth; return { l: l, w: w, left: parseFloat(l.getAttribute("data-c")) / 100 * W - w / 2 };
-    });
-    var a = it[0], b = it[1];
-    var over = a.left + a.w + gap - b.left;
-    if (over > 0) { a.left -= over / 2; b.left += over / 2; }
-    if (a.left < 0) { b.left = Math.max(b.left, a.w + gap); a.left = 0; }
-    if (b.left + b.w > W) { a.left = Math.min(a.left, W - b.w - gap - a.w); b.left = W - b.w; }
-    a.left = Math.max(0, a.left);
-    it.forEach(function (x) { x.l.style.left = x.left.toFixed(1) + "px"; x.l.style.transform = "none"; });
-  }
-  function renderHint() {
-    var panel = $("bx-hint"), btn = $("bx-hint-btn");
-    btn.setAttribute("aria-expanded", String(state.hintOpen));
-    panel.hidden = !state.hintOpen;
-    if (!state.hintOpen) return;
-    var dims = currentSize().dims, e = everyday(dims), o = e.obj;
-    var bw = Math.max(dims[0], dims[1]), bh = dims[2], ow = o.front[0], oh = o.front[1];
-    var gap = Math.max(bw, ow) * 0.32, cw = bw + gap + ow, ch = Math.max(bh, oh);
-    var vw = cw * 1.12, vh = ch * 1.15;
-    if (vw / vh < HINT_ASPECT[0]) vw = vh * HINT_ASPECT[0];
-    if (vw / vh > HINT_ASPECT[1]) vh = vw / HINT_ASPECT[1];
-    var x0 = (vw - cw) / 2, base = vh - vh * 0.015, ox = x0 + bw + gap;
-    var lid = Math.min(bh * 0.18, bw * 0.08);
-    var svg = '<svg class="bx-hint-svg" viewBox="0 0 ' + vw.toFixed(1) + " " + vh.toFixed(1) + '" aria-hidden="true">' +
-      '<path class="bx-hint-base" d="M0 ' + base.toFixed(1) + "H" + vw.toFixed(1) + '"/>' +
-      '<g class="bx-hint-box"><rect data-part="box" x="' + x0.toFixed(1) + '" y="' + (base - bh).toFixed(1) + '" width="' + bw + '" height="' + bh + '" rx="' + Math.min(bw, bh) * 0.04 + '"/>' +
-      '<path d="M' + x0.toFixed(1) + " " + (base - bh + lid).toFixed(1) + "H" + (x0 + bw).toFixed(1) + '"/></g>' +
-      '<g class="bx-hint-obj">' + objectSvg(o, ox, base, ow, oh) +
-      '<rect data-part="obj" x="' + ox.toFixed(1) + '" y="' + (base - oh).toFixed(1) + '" width="' + ow + '" height="' + oh + '" fill="none" stroke="none"/></g></svg>';
-    var pct = function (v) { return (v / vw * 100).toFixed(2); };
-    panel.innerHTML = '<div class="bx-hint-fig">' + svg +
-      '<span class="bx-hint-label bx-hint-label-box" data-c="' + pct(x0 + bw / 2) + '" style="left:' + pct(x0 + bw / 2) + '%">This box</span>' +
-      '<span class="bx-hint-label" data-c="' + pct(ox + ow / 2) + '" style="left:' + pct(ox + ow / 2) + '%">' + esc(o.label) + '</span></div>' +
-      '<p class="bx-hint-note">Front view, drawn to scale</p>';
-    placeHintLabels(panel);
-    panel.setAttribute("aria-label", "This box, " + bw + " by " + bh + " millimetres from the front, next to a " + o.name + ", drawn to scale");
+
+  var bandsKey = "";
+  function renderBands() {
+    var si = info(), n = si.sizes.length, band = bandOf(state.sizeIndex, n);
+    var key = state.series + "|" + state.lid;
+    if (key !== bandsKey) {
+      bandsKey = key;
+      $("bx-bands").innerHTML = BANDS.map(function (b) {
+        var sz = si.sizes[bandIndex(b, n)], md = mediaFor(state.series, sz.dims, state.lid);
+        return '<button type="button" class="sv-band" role="radio" aria-checked="false" data-band="' + b + '">' +
+          '<span class="sv-stage sv-thumb"><span class="sv-row"><span class="sv-item">' + prodHtml(state.series, sz.dims, md, ' data-size="' + sz.key + '"') + '</span></span></span>' +
+          '<span class="sv-band-l">' + BAND_LABEL[b] + (md && md.kind === "drawing" ? ' <span class="sv-band-d">· Drawing</span>' : "") + '</span></button>';
+      }).join("");
+    }
+    qsa("#bx-bands .sv-band").forEach(function (b) { b.setAttribute("aria-checked", String(b.dataset.band === band)); });
   }
 
   function renderSize() {
-    var si = info(), n = si.sizes.length, sz = currentSize();
+    var si = info(), n = si.sizes.length, sz = currentSize(), b = chosenBox();
     var range = $("bx-size-range");
     range.max = n - 1; range.value = state.sizeIndex;
     range.style.setProperty("--fill", (n > 1 ? state.sizeIndex / (n - 1) * 100 : 0) + "%");
@@ -487,51 +363,61 @@
     $("bx-size-prev").disabled = state.sizeIndex <= 0;
     $("bx-size-next").disabled = state.sizeIndex >= n - 1;
     $("bx-size-series").textContent = si.label + " · Size " + (state.sizeIndex + 1) + " of " + n;
-    $("bx-dims").innerHTML = dimsText(sz.dims) + "<small>mm</small>";
-    $("bx-dims").classList.toggle("bx-dims-long", dimsText(sz.dims).length > 15);
-    $("bx-like-text").textContent = everyday(sz.dims).text;
-    $("bx-suits").textContent = suits(sz.dims);
-    var band = bandOf(state.sizeIndex, n);
-    $("bx-bands").innerHTML = BANDS.map(function (b) {
-      return '<button type="button" role="radio" aria-checked="' + (band === b) + '" data-band="' + b + '">' + BAND_LABEL[b] + '</button>';
-    }).join("");
-    renderSizePhoto();
-    renderHint();
+    var d = sz.dims;
+    $("bx-dims").innerHTML =
+      '<li>' + icon("i-width") + '<span class="sv-dim-k">Width</span><span class="sv-dim-v">' + d[0] + ' mm</span></li>' +
+      '<li>' + icon("i-length") + '<span class="sv-dim-k">Length</span><span class="sv-dim-v">' + d[1] + ' mm</span></li>' +
+      '<li>' + icon("i-height") + '<span class="sv-dim-k">Height</span><span class="sv-dim-v">' + d[2] + ' mm</span></li>';
+    var e = everyday(d), o = e.obj;
+    $("bx-like-text").textContent = e.text;
+    $("bx-suits").textContent = suits(d);
+    renderBands();
+
+    // stage: the box at true scale next to the everyday object, on one baseline
+    var md = mediaFor(state.series, d, state.lid), ow = o.front[0], oh = o.front[1];
+    var stage = $("sv-q3-stage");
+    stage.setAttribute("data-chosen", b.sku);
+    stage.setAttribute("data-media", md ? md.src : "");
+    stage.setAttribute("data-kind", md ? md.kind : "");
+    stage.setAttribute("data-pill", md ? md.note : "");
+    stage.setAttribute("aria-label", "This box, " + dimsText(d) + " millimetres, next to " + article(o.name) + o.name + ", shown to scale");
+    stage.innerHTML = tagHtml(md) + '<span class="sv-scale">Shown to scale<span class="sv-scalebar"><i></i><b></b></span></span>' +
+      '<span class="sv-row">' +
+      '<span class="sv-item sv-item-box">' + prodHtml(state.series, d, md, ' id="bx-size-prod"').replace("<img ", '<img id="bx-size-img" ') +
+      '<span class="sv-cap sv-cap-box">This box</span></span>' +
+      '<span class="sv-item sv-item-obj"><span class="sv-obj" data-mm="' + ow + '" data-ar="' + (oh / ow).toFixed(4) + '">' +
+      '<svg viewBox="0 0 ' + ow + " " + oh + '" preserveAspectRatio="none" aria-hidden="true">' + objectSvg(o, 0, oh, ow, oh) + '</svg></span>' +
+      '<span class="sv-cap">' + esc(o.label) + '</span></span></span>';
   }
 
   /* ---------- render: Q4 lid colour + material (design C controls) ---------- */
+  function onePicture(id, b) {
+    var md = mediaFor(b.series, b.dims, b.cover);
+    return '<div class="sv-stage-in" id="' + id + '" data-chosen="' + esc(b.sku) + '" data-lid="' + esc(b.cover) + '" data-media="' + esc(md ? md.src : "") +
+      '" data-kind="' + (md ? md.kind : "") + '" data-pill="' + esc(md ? md.note : "") + '">' + tagHtml(md) +
+      '<span class="sv-row"><span class="sv-item">' + prodHtml(b.series, b.dims, md) + '</span></span></div>';
+  }
   function renderOptions() {
     var list = currentSize().boxes;
     $("bx-lid").innerHTML = ["grey", "transparent"].map(function (l) {
       var ok = has(list, "cover", l);
-      return '<button type="button" role="radio" aria-checked="' + (state.lid === l) + '" data-lid="' + l + '"' + (ok ? "" : " disabled") + '>' +
-        '<span class="bx-swatch ' + (l === "grey" ? "bx-swatch-grey" : "bx-swatch-clear") + '" aria-hidden="true"></span>' + LID_LABEL[l] + '</button>';
+      return '<button type="button" role="radio" aria-checked="' + (state.lid === l) + '" data-lid="' + l + '"' + (ok ? "" : ' disabled aria-disabled="true" title="Not made in this size"') + '>' +
+        '<span class="sv-swatch ' + (l === "grey" ? "sv-swatch-grey" : "sv-swatch-clear") + '" aria-hidden="true"></span>' + LID_LABEL[l] + '</button>';
     }).join("");
     $("bx-material").innerHTML = ["abs", "pc"].map(function (m) {
       var ok = has(list, "material", m);
-      return '<button type="button" role="radio" aria-checked="' + (state.material === m) + '" data-material="' + m + '"' + (ok ? "" : " disabled") + '>' + MATERIAL_LABEL[m] + '</button>';
+      return '<button type="button" role="radio" aria-checked="' + (state.material === m) + '" data-material="' + m + '"' + (ok ? "" : ' disabled aria-disabled="true" title="Not made in this size"') + '>' + MATERIAL_LABEL[m] + '</button>';
     }).join("");
     $("bx-material-facts").innerHTML = MATERIAL_FACTS[state.material].map(function (f) {
       return '<li>' + icon(f[0]) + '<span>' + f[1] + '</span></li>';
     }).join("");
     var b = chosenBox();
-    $("sv-q4-photo").innerHTML = surveyPhoto("sv-q4-img", true);
-    $("sv-q4-cap").innerHTML = '<span class="sv-q4-dims">' + dimsText(b.dims) + ' <small>mm</small></span><span class="sv-q4-sku">' + esc(b.sku) + '</span>';
+    $("sv-q4-stage").innerHTML = onePicture("sv-q4-img", b);
+    $("sv-q4-cap").innerHTML = '<span class="sv-q4-dims">' + dimsText(b.dims) + ' mm</span><span class="sv-q4-sku">' + esc(b.sku) + '</span>';
   }
 
   /* ---------- render: Your box ---------- */
-  // Header "Ask us": the same mailto as design C
-  function mailto(b) {
-    var body = "Hello Wellforces,\n\nI'd like to ask about this Boxco enclosure:\n\n" +
-      "SKU: " + b.sku + "\n" +
-      "Series: " + b.series_label + "\n" +
-      "Size: " + dimsText(b.dims) + " mm\n" +
-      "Lid: " + LID_LABEL[b.cover] + ", " + lidType(b) + "\n" +
-      (hasPlate(b) ? "Mounting plate included\n" : "") +
-      "Material: " + MATERIAL_LABEL[b.material] + "\n\n";
-    return "mailto:" + CONTACT + "?subject=" + encodeURIComponent("Boxco enquiry: " + b.sku) + "&body=" + encodeURIComponent(body);
-  }
-  // "Ask for a quote": same recipient, quote subject and an order-ready body
+  // "Ask for a quote": same recipient, quote subject and an order-ready body (v1)
   function quoteMailto(b) {
     var body = "Hello Wellforces,\n\nI'd like a quote for this Boxco enclosure:\n\n" +
       "SKU: " + b.sku + "\n" +
@@ -547,32 +433,27 @@
   }
   function renderResult() {
     var b = chosenBox();
+    $("sv-res-stage").innerHTML = onePicture("sv-end-img", b);
     $("bx-hero-card").innerHTML =
-      surveyPhoto("sv-end-img", true) +
-      '<div class="bx-hero-info">' +
-      '<p class="bx-hero-series">' + esc(b.series_label) + '</p>' +
-      '<p class="bx-hero-dims">' + dimsText(b.dims) + ' <small>mm</small></p>' +
-      '<p class="bx-hero-sku">' + esc(b.sku) + '</p>' +
-      '<div class="bx-tags">' +
-      '<span class="bx-tag">' + icon(b.closure === "hinge" ? "i-hinge" : "i-screw") + lidType(b) + '</span>' +
-      '<span class="bx-tag"><span class="bx-swatch ' + (b.cover === "grey" ? "bx-swatch-grey" : "bx-swatch-clear") + '" aria-hidden="true"></span>' + LID_LABEL[b.cover] + '</span>' +
-      '<span class="bx-tag">' + icon("i-material") + MATERIAL_LABEL[b.material] + '</span>' +
-      (hasPlate(b) ? '<span class="bx-tag">' + icon("i-plate") + 'Mounting plate included</span>' : "") +
-      '</div>' +
-      (b.datasheet ? '<div class="bx-actions"><a class="bx-btn bx-btn-soft" id="bx-datasheet" href="' + esc(b.datasheet) + '" target="_blank" rel="noopener">' + icon("i-download") + 'Datasheet</a></div>' : "") +
-      '</div>';
-    $("bx-header-ask").href = mailto(b);
+      '<p class="sv-hero-sku bx-hero-sku">' + esc(b.sku) + '</p>' +
+      '<p class="sv-hero-line"><span class="sv-hero-k">Outside size</span> <span class="bx-hero-dims">' + dimsText(b.dims) + ' mm</span></p>' +
+      '<ul class="sv-tags">' +
+      '<li>' + icon(SERIES_CARD[b.series].icon, "sv-lidicon") + esc(b.series_label) + '</li>' +
+      '<li>' + icon(b.closure === "hinge" ? "i-hinge" : "i-screw") + lidType(b) + '</li>' +
+      '<li><span class="sv-swatch ' + (b.cover === "grey" ? "sv-swatch-grey" : "sv-swatch-clear") + '" aria-hidden="true"></span>' + LID_LABEL[b.cover] + '</li>' +
+      '<li>' + icon("i-material") + MATERIAL_LABEL[b.material] + '</li>' +
+      (hasPlate(b) ? '<li>' + icon("i-plate") + 'Mounting plate included</li>' : "") +
+      '</ul>';
 
-    // three equal actions: quote, order, contact sales
-    var order = ORDER_URL
-      ? '<a class="sv-act" id="sv-order" href="' + esc(ORDER_URL) + '" target="_blank" rel="noopener">' + icon("i-cart") + '<span>Order</span></a>'
-      : '<button type="button" class="sv-act sv-act-placeholder" id="sv-order" aria-disabled="true" aria-describedby="sv-order-msg">' +
-        icon("i-cart") + '<span>Order</span><span class="sv-tag">Placeholder</span></button>';
+    // one filled button (quote); everything else is a quiet text link. No Order element while ORDER_URL is empty.
     $("sv-actions").innerHTML =
-      '<a class="sv-act" id="sv-quote" href="' + esc(quoteMailto(b)) + '">' + icon("i-mail") + '<span>Ask for a quote</span></a>' +
-      order +
-      '<div class="sv-act-cell"><a class="sv-act" id="sv-sales" href="' + CONTACT_SALES_URL + '" target="_blank" rel="noopener">' + icon("i-chat") + '<span>Contact sales</span></a>' +
-      '<p class="sv-call">Or call <a id="sv-call" href="' + PHONE_TEL + '">' + PHONE_TEXT + '</a></p></div>';
+      '<a class="sv-btn sv-quote" id="sv-quote" href="' + esc(quoteMailto(b)) + '">' + icon("i-mail") + '<span>Ask for a quote</span></a>' +
+      '<p class="sv-quiet">' +
+      (b.datasheet ? '<a class="sv-link" id="bx-datasheet" href="' + esc(b.datasheet) + '" target="_blank" rel="noopener">' + icon("i-download") + 'Datasheet</a>' : "") +
+      '<a class="sv-link" id="sv-sales" href="' + CONTACT_SALES_URL + '" target="_blank" rel="noopener">' + icon("i-chat") + 'Contact sales</a>' +
+      '<span class="sv-call">Or call <a id="sv-call" href="' + PHONE_TEL + '">' + PHONE_TEXT + '</a></span>' +
+      (ORDER_URL ? '<a class="sv-link" id="sv-order" href="' + esc(ORDER_URL) + '" target="_blank" rel="noopener">Order online</a>' : "") +
+      '</p>';
 
     var rows = [
       ["Use", state.scene ? SCENE_SUGGESTIONS[state.scene].label : "Not chosen", 0],
@@ -582,11 +463,130 @@
       ["Material", MATERIAL_LABEL[b.material], 3]
     ];
     $("sv-recap").innerHTML = rows.map(function (r) {
-      return '<li><button type="button" class="sv-recap-item" data-goto="' + r[2] + '" aria-label="' + esc(r[0] + ": " + r[1] + ". Change") + '">' +
-        '<span class="sv-recap-k">' + r[0] + '</span><span class="sv-recap-v">' + esc(r[1]) + '</span>' +
-        '<span class="sv-recap-edit" aria-hidden="true">Change</span></button></li>';
+      return '<li><span class="sv-recap-k">' + r[0] + '</span><span class="sv-recap-v">' + esc(r[1]) + '</span>' +
+        '<button type="button" class="sv-recap-edit" data-goto="' + r[2] + '" aria-label="' + esc("Change " + r[0].toLowerCase() + ": " + r[1]) + '">Change</button></li>';
     }).join("");
   }
+
+  /* ---------- Your pick so far ---------- */
+  function renderStrip() {
+    var step = flow.step, chips = [], b = chosenBox();
+    if (step > 0 && state.scene) chips.push(SCENE_SUGGESTIONS[state.scene].label);
+    if (step > 1 && flow.seriesChosen) chips.push(info().label);
+    if (step > 2) chips.push(dimsText(currentSize().dims) + " mm");
+    if (step > 3) { chips.push(LID_LABEL[state.lid]); chips.push(MATERIAL_LABEL[state.material]); }
+    $("sv-chips").innerHTML = chips.length ? chips.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join("")
+      : '<li class="sv-chip-none">Nothing picked yet</li>';
+    var count;
+    if (step <= 1 && !(step === 1 && flow.seriesChosen)) {
+      var n = 0; SERIES_ORDER.forEach(function (s) { if (seriesAllowed(s)) n += seriesInfo[s].sizes.length; });
+      count = plural(n, "size matches", "sizes match");
+    } else if (step <= 2) count = plural(info().sizes.length, "size matches", "sizes match");
+    else if (step === 3) count = plural(currentSize().boxes.length, "box matches", "boxes match");
+    else count = plural(currentSize().boxes.filter(function (x) { return x.cover === b.cover && x.material === b.material; }).length, "box matches", "boxes match");
+    $("sv-count").textContent = count;
+  }
+
+  /* ---------- layout: true relative scale on a common baseline ---------- */
+  function pf(v) { return parseFloat(v) || 0; }
+  function innerSize(el) {
+    var cs = getComputedStyle(el);
+    return { w: el.clientWidth - pf(cs.paddingLeft) - pf(cs.paddingRight), h: el.clientHeight - pf(cs.paddingTop) - pf(cs.paddingBottom), gap: pf(cs.columnGap) };
+  }
+  function setPx(el, w, ar) { el.style.width = w.toFixed(2) + "px"; el.style.height = (w * ar).toFixed(2) + "px"; }
+  function capSpace(row) { var c = row.querySelector(".sv-cap"); return c ? c.offsetHeight + pf(getComputedStyle(c).marginTop) : 0; }
+
+  // Q2: one shared k for the four cards (linear), or sqrt if the smallest would go under 18% of the card
+  function layoutQ2() {
+    var prods = qsa("#bx-series-list .sv-prod"); if (!prods.length) return;
+    var a = innerSize(prods[0].closest(".sv-row")); if (a.w <= 0 || a.h <= 0) return;
+    var it = prods.map(function (p) { return { el: p, L: +p.dataset.mm, ar: +p.dataset.ar }; });
+    var k = Infinity;
+    it.forEach(function (x) { k = Math.min(k, a.w / x.L, a.h / (x.L * x.ar)); });
+    var minW = Math.min.apply(null, it.map(function (x) { return k * x.L; }));
+    var linear = minW / a.w >= Q2_MIN_SHARE;
+    if (linear) it.forEach(function (x) { setPx(x.el, k * x.L, x.ar); });
+    else {
+      var c = Infinity;
+      it.forEach(function (x) { var s = Math.sqrt(x.L); c = Math.min(c, a.w / s, a.h / (s * x.ar)); });
+      it.forEach(function (x) { setPx(x.el, c * Math.sqrt(x.L), x.ar); });
+    }
+    $("sv-q2-note").textContent = linear ? "Shown to scale" : "Shown in size order";
+    $("bx-series-list").setAttribute("data-scale", linear ? "linear" : "sqrt");
+  }
+  // Q3 band tiles: one shared k for the three thumbnails
+  function layoutBands() {
+    var prods = qsa("#bx-bands .sv-prod"); if (!prods.length) return;
+    var a = innerSize(prods[0].closest(".sv-row")); if (a.w <= 0 || a.h <= 0) return;
+    var k = Infinity;
+    prods.forEach(function (p) { var L = +p.dataset.mm; k = Math.min(k, a.w / L, a.h / (L * +p.dataset.ar)); });
+    prods.forEach(function (p) { setPx(p, k * +p.dataset.mm, +p.dataset.ar); });
+  }
+  // text width for captions (so a tiny box still gets room for its label)
+  var measurer = null;
+  function textW(text, ref) {
+    if (!measurer) { measurer = document.createElement("span"); measurer.className = "sv-cap sv-measure"; measurer.setAttribute("aria-hidden", "true"); }
+    ref.appendChild(measurer);
+    measurer.textContent = text;
+    var w = measurer.offsetWidth;
+    measurer.remove();
+    return w;
+  }
+  // Q3: k is fixed per series (from the size that needs the most room, so the largest still fits
+  // next to its everyday object) and does not change while the slider moves inside the series.
+  function q3Scale(row) {
+    var a = innerSize(row), h = a.h - capSpace(row), si = info();
+    if (a.w <= 0 || h <= 0) return 0;
+    var capBox = textW("This box", row), k = Infinity;
+    si.sizes.forEach(function (sz) {
+      var L = longSide(sz.dims), o = everyday(sz.dims).obj, capO = textW(o.label, row);
+      var kk = Math.min(h / (L * maxAr(state.series, sz.dims)), h / o.front[1]);
+      // widths: each item is as wide as its picture or its caption, whichever is wider
+      var fits = function (k) { return Math.max(k * L, capBox) + Math.max(k * o.front[0], capO) + a.gap <= a.w; };
+      if (!fits(kk)) { var lo = 0, hi = kk; for (var i = 0; i < 40; i++) { var mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; } kk = lo; }
+      k = Math.min(k, kk);
+    });
+    return k;
+  }
+  function layoutQ3() {
+    layoutBands();
+    var stage = $("sv-q3-stage"), row = stage.querySelector(".sv-row"); if (!row) return;
+    stage.style.height = ""; stage.classList.remove("is-fit");
+    var k = q3Scale(row); if (!k) return;
+    var p = row.querySelector(".sv-prod"), o = row.querySelector(".sv-obj");
+    if (p) setPx(p, k * +p.dataset.mm, +p.dataset.ar);
+    if (o) setPx(o, k * +o.dataset.mm, +o.dataset.ar);
+    stage.setAttribute("data-k", k.toFixed(5));
+    // scale bar: a round length that draws at most 70 px
+    var units = [10, 20, 50, 100, 200, 500, 1000], u = units[0];
+    units.forEach(function (x) { if (k * x <= 70) u = x; });
+    var bar = stage.querySelector(".sv-scalebar");
+    if (bar) { bar.querySelector("i").style.width = (k * u).toFixed(1) + "px"; bar.querySelector("b").textContent = u + " mm"; }
+    // phones: when the width sets the scale, the stage only needs the height of the tallest size
+    if (window.innerWidth <= 640) {
+      var cs = getComputedStyle(row), need = 0;
+      info().sizes.forEach(function (sz) { need = Math.max(need, longSide(sz.dims) * maxAr(state.series, sz.dims), everyday(sz.dims).obj.front[1]); });
+      var h = need * k + capSpace(row) + pf(cs.paddingTop) + pf(cs.paddingBottom) + 4;
+      if (h < stage.clientHeight - 8) { stage.style.height = Math.ceil(h) + "px"; stage.classList.add("is-fit"); }
+    }
+  }
+  // Q4 + end screen: one product, as large as fits (capped so it does not get huge on big screens)
+  function layoutOne(stageId) {
+    var row = qsa("#" + stageId + " .sv-row")[0]; if (!row) return;
+    var p = row.querySelector(".sv-prod"); if (!p) return;
+    var a = innerSize(row); if (a.w <= 0 || a.h <= 0) return;
+    var ar = +p.dataset.ar, w = Math.min(a.w, a.h / ar, 560);
+    setPx(p, w, ar);
+  }
+  function layout() {
+    var s = flow.step;
+    if (s === 1) layoutQ2();
+    else if (s === 2) layoutQ3();
+    else if (s === 3) layoutOne("sv-q4-stage");
+    else if (s === RESULT) layoutOne("sv-res-stage");
+  }
+  var layoutRaf = 0;
+  function layoutSoon() { cancelAnimationFrame(layoutRaf); layoutRaf = requestAnimationFrame(layout); }
 
   /* ---------- actions (design C rules) ---------- */
   // Option groups whose buttons are rebuilt via innerHTML on every renderAll(). If the focused
@@ -611,6 +611,7 @@
     normalize();
     renderScenes(); renderClosure(); renderSeries(); renderSize(); renderOptions(); renderResult();
     renderNav();
+    layout();
     restoreFocus(f);
   }
   function setSeries(s, keepVolume) {
@@ -635,12 +636,47 @@
     flow.seriesChosen = true;   // the suggested series is shown as chosen; the user can keep it or pick another
     renderAll();
   }
+  // the same two clicks as on question 4 (lid, then material), so "Not sure yet" = picking them by hand
+  function clickLid(l) {
+    state.lid = l;
+    if (!currentSize().boxes.some(function (b) { return b.cover === state.lid && b.material === state.material; })) state.material = state.material === "abs" ? "pc" : "abs";
+  }
+  function clickMaterial(m) {
+    state.material = m;
+    if (!currentSize().boxes.some(function (b) { return b.cover === state.lid && b.material === state.material; })) state.lid = state.lid === "grey" ? "transparent" : "grey";
+  }
   function restart() {
     state.scene = null; state.series = "boxco_s"; state.closure = "any"; state.lid = "grey"; state.material = "abs"; state.pickedSku = null;
     state.sizeIndex = bandIndex("medium", seriesInfo.boxco_s.sizes.length);
-    flow.seriesChosen = false;
+    flow.seriesChosen = false; flow.seriesPicked = false;
     renderAll();
     go(0);
+  }
+  // "Not sure yet": apply the suggested default for this question and move on
+  function notSure(q) {
+    if (now() < navLockUntil || flow.step !== q) return;
+    cancelAuto();
+    if (q === 0) {
+      state.scene = null;
+      if (!flow.seriesPicked) {   // nothing picked on question 2 yet: back to the untouched start (no suggestion)
+        state.series = "boxco_s"; state.closure = "any";
+        state.sizeIndex = bandIndex("medium", seriesInfo.boxco_s.sizes.length);
+        flow.seriesChosen = false;
+      }
+    } else if (q === 1) {
+      var sug = state.scene ? SCENE_SUGGESTIONS[state.scene].series : "boxco_s";
+      var s = seriesAllowed(sug) ? sug : seriesAllowed("boxco_s") ? "boxco_s" : SERIES_ORDER.filter(seriesAllowed)[0];
+      setSeries(s, true);          // the same as clicking that series card
+      flow.seriesChosen = flow.seriesPicked = true;
+    } else if (q === 2) {
+      state.sizeIndex = bandIndex(state.scene ? SCENE_SUGGESTIONS[state.scene].band : "medium", info().sizes.length);
+    } else if (q === 3) {
+      var list = currentSize().boxes;
+      if (has(list, "cover", "grey")) clickLid("grey");
+      if (has(list, "material", "abs")) clickMaterial("abs");
+    }
+    renderAll();
+    go(q + 1);
   }
 
   /* ---------- navigation: one function, one step token ---------- */
@@ -670,9 +706,8 @@
       else history.pushState({ step: flow.step }, "", hash);
     }
   }
-  // userGo(target): navigation from the user (arrows, Skip, See my box, arrow keys, progress bar,
-  // recap "Change"). Ignored for NAV_LOCK_MS after any screen change, so a double click or a fast
-  // second press can never land two screens away.
+  // userGo(target): navigation from the user. Ignored for NAV_LOCK_MS after any screen change,
+  // so a double click or a fast second press can never land two screens away.
   function userGo(target) {
     if (now() < navLockUntil) return;
     go(target);
@@ -699,7 +734,7 @@
     if (dir && !reduceMotion()) { void cur.offsetWidth; cur.classList.add(dir > 0 ? "sv-in-fwd" : "sv-in-back"); }
     ROOT.setAttribute("data-step", String(step));
     renderNav();
-    if (step === 2 && state.hintOpen) placeHintLabels($("bx-hint"));
+    layout();
     window.scrollTo(0, 0);
     if (!initial) {
       var h = cur.querySelector("[data-heading]");
@@ -724,23 +759,16 @@
     $("sv-next").disabled = step >= RESULT || step + 1 > reach;
     $("sv-next").hidden = step === RESULT;   // end screen: no Next arrow, only Previous
     ROOT.setAttribute("data-next", $("sv-next").disabled ? "0" : "1");
+    renderStrip();
   }
 
   /* ---------- events ---------- */
-  var orderMsgTimer = null;
   function bind() {
     ROOT.addEventListener("click", function (e) {
       var t = e.target.closest("button, a"); if (!t || !ROOT.contains(t)) return;
+      if (t.disabled || t.getAttribute("aria-disabled") === "true") { e.preventDefault(); return; }
       var d = t.dataset;
-      if (t.id === "sv-order" && t.getAttribute("aria-disabled") === "true") {
-        e.preventDefault();
-        var m = $("sv-order-msg");
-        m.textContent = "";
-        clearTimeout(orderMsgTimer);
-        orderMsgTimer = setTimeout(function () { m.textContent = "Online ordering is not connected in this preview yet. Please ask for a quote or contact sales."; }, 30);
-        m.hidden = false;
-        return;
-      }
+      if (d.unsure !== undefined) return notSure(+d.unsure);
       if (d.goto !== undefined) return userGo(+d.goto);
       if (d.scene) {
         if (flow.step !== 0) return;
@@ -750,33 +778,26 @@
       if (d.series) {
         if (flow.step !== 1) return;
         setSeries(d.series, true);
-        flow.seriesChosen = true;
+        flow.seriesChosen = flow.seriesPicked = true;
         renderAll();
         return autoAdvance(1);
       }
       if (d.closure) { cancelAuto(); return setClosure(d.closure); }
       if (d.band) { state.sizeIndex = bandIndex(d.band, info().sizes.length); return renderAll(); }
-      if (d.lid) {
-        state.lid = d.lid;
-        if (!currentSize().boxes.some(function (b) { return b.cover === state.lid && b.material === state.material; })) state.material = state.material === "abs" ? "pc" : "abs";
-        return renderAll();
-      }
-      if (d.material) {
-        state.material = d.material;
-        if (!currentSize().boxes.some(function (b) { return b.cover === state.lid && b.material === state.material; })) state.lid = state.lid === "grey" ? "transparent" : "grey";
-        return renderAll();
-      }
+      if (d.lid) { clickLid(d.lid); return renderAll(); }
+      if (d.material) { clickMaterial(d.material); return renderAll(); }
       if (t.id === "sv-prev") return userGo(flow.step - 1);
-      if (t.id === "sv-next" || t.id === "sv-skip" || t.id === "sv-see") return userGo(flow.step + 1);
+      if (t.id === "sv-next" || t.id === "sv-see") return userGo(flow.step + 1);
       if (t.id === "bx-restart") return restart();
-      if (t.id === "bx-hint-btn") { state.hintOpen = !state.hintOpen; return renderHint(); }
       if (t.id === "bx-size-prev" || t.id === "bx-size-next") {
         state.sizeIndex = Math.max(0, Math.min(info().sizes.length - 1, state.sizeIndex + (t.id === "bx-size-next" ? 1 : -1)));
         return renderAll();
       }
     });
     $("bx-size-range").addEventListener("input", function () { state.sizeIndex = +this.value; renderAll(); });
-    window.addEventListener("resize", function () { if (state.hintOpen) placeHintLabels($("bx-hint")); });
+    window.addEventListener("resize", layoutSoon);
+    if (window.ResizeObserver) new ResizeObserver(layoutSoon).observe(document.querySelector(".sv-main"));
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(layoutSoon);
 
     // radio groups: arrow keys move between options (design C)
     ROOT.addEventListener("keydown", function (e) {
@@ -805,9 +826,11 @@
     return 0;
   }
 
-  fetch(DATA_URL).then(function (r) { if (!r.ok) throw new Error("data " + r.status); return r.json(); })
-    .then(function (json) {
-      prepare(json.boxes || []);
+  function getJson(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error(url + " " + r.status); return r.json(); }); }
+  Promise.all([getJson(DATA_URL), getJson(MEDIA_URL)])
+    .then(function (res) {
+      MEDIA = res[1].media || {};
+      prepare(res[0].boxes || []);
       state.sizeIndex = bandIndex("medium", seriesInfo.boxco_s.sizes.length);
       bind();
       renderAll();

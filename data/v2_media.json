@@ -1,0 +1,1477 @@
+{
+"note": "Survey v2 media. Photos: PIM packshots with the BOXCO banner and printed SKU removed, cut out, trimmed (copies). Drawings: front view from the PIM drawing PDF, for sizes with no photo of their own.",
+"media": {
+"boxco_s|50x65x45": {
+"drawing": {
+"file": "assets/v2/drawings/BC-AGS-050604.png",
+"w": 498,
+"h": 399,
+"sku": "BC-AGS-050604"
+}
+},
+"boxco_s|50x65x55": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-050605.webp",
+"w": 585,
+"h": 720,
+"sku": "BC-AGS-050605"
+}
+},
+"boxco_s|65x95x55": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-060905.webp",
+"w": 719,
+"h": 720,
+"sku": "BC-AGS-060905"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATS-060905.webp",
+"w": 698,
+"h": 720,
+"sku": "BC-ATS-060905"
+}
+},
+"boxco_s|80x80x60": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-080806.webp",
+"w": 686,
+"h": 720,
+"sku": "BC-AGS-080806"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATS-080806.webp",
+"w": 636,
+"h": 720,
+"sku": "BC-ATS-080806"
+}
+},
+"boxco_s|80x110x45": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-081104.webp",
+"w": 708,
+"h": 720,
+"sku": "BC-AGS-081104"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATS-081104.webp",
+"w": 720,
+"h": 701,
+"sku": "BC-ATS-081104"
+}
+},
+"boxco_s|75x105x55": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-071005.webp",
+"w": 668,
+"h": 720,
+"sku": "BC-AGS-071005"
+}
+},
+"boxco_s|80x110x70": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-081107.webp",
+"w": 688,
+"h": 720,
+"sku": "BC-AGS-081107"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATS-081107.webp",
+"w": 640,
+"h": 720,
+"sku": "BC-ATS-081107"
+}
+},
+"boxco_s|80x160x55": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-081605.webp",
+"w": 644,
+"h": 720,
+"sku": "BC-AGS-081605"
+}
+},
+"boxco_s|80x130x70": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-081307.webp",
+"w": 645,
+"h": 720,
+"sku": "BC-AGS-081307"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATS-081307.webp",
+"w": 686,
+"h": 720,
+"sku": "BC-ATS-081307"
+}
+},
+"boxco_s|80x110x85": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-081108.webp",
+"w": 592,
+"h": 720,
+"sku": "BC-AGS-081108"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATS-081108.webp",
+"w": 640,
+"h": 720,
+"sku": "BC-ATS-081108"
+}
+},
+"boxco_s|100x100x75": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-101007.webp",
+"w": 660,
+"h": 720,
+"sku": "BC-AGS-101007"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATS-101007.webp",
+"w": 652,
+"h": 720,
+"sku": "BC-ATS-101007"
+}
+},
+"boxco_s|80x130x85": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-081308.webp",
+"w": 665,
+"h": 720,
+"sku": "BC-AGS-081308"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATS-081308.webp",
+"w": 686,
+"h": 720,
+"sku": "BC-ATS-081308"
+}
+},
+"boxco_s|100x100x100": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-101010.webp",
+"w": 609,
+"h": 720,
+"sku": "BC-AGS-101010"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATS-101010.webp",
+"w": 605,
+"h": 720,
+"sku": "BC-ATS-101010"
+}
+},
+"boxco_s|80x180x70": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-081807.webp",
+"w": 720,
+"h": 692,
+"sku": "BC-AGS-081807"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATS-081807.webp",
+"w": 665,
+"h": 720,
+"sku": "BC-ATS-081807"
+}
+},
+"boxco_s|80x160x85": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-081608.webp",
+"w": 582,
+"h": 720,
+"sku": "BC-AGS-081608"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATS-081608.webp",
+"w": 665,
+"h": 720,
+"sku": "BC-ATS-081608"
+}
+},
+"boxco_s|125x125x75": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-121207.webp",
+"w": 703,
+"h": 720,
+"sku": "BC-AGS-121207"
+}
+},
+"boxco_s|80x180x85": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-081808.webp",
+"w": 720,
+"h": 692,
+"sku": "BC-AGS-081808"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATS-081808.webp",
+"w": 665,
+"h": 720,
+"sku": "BC-ATS-081808"
+}
+},
+"boxco_s|100x185x70": {
+"drawing": {
+"file": "assets/v2/drawings/BC-AGS-101807.png",
+"w": 707,
+"h": 280,
+"sku": "BC-AGS-101807"
+}
+},
+"boxco_s|80x250x70": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-082507.webp",
+"w": 646,
+"h": 720,
+"sku": "BC-AGS-082507"
+}
+},
+"boxco_s|100x200x70": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-102007.webp",
+"w": 657,
+"h": 720,
+"sku": "BC-AGS-102007"
+}
+},
+"boxco_s|125x125x100": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-121210.webp",
+"w": 657,
+"h": 720,
+"sku": "BC-AGS-121210"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATS-121210.webp",
+"w": 652,
+"h": 720,
+"sku": "BC-ATS-121210"
+}
+},
+"boxco_s|100x230x70": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-102307.webp",
+"w": 667,
+"h": 720,
+"sku": "BC-AGS-102307"
+}
+},
+"boxco_s|125x175x75": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-121707.webp",
+"w": 711,
+"h": 720,
+"sku": "BC-AGS-121707"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATS-121707.webp",
+"w": 720,
+"h": 693,
+"sku": "BC-ATS-121707"
+}
+},
+"boxco_s|150x150x75": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-151507.webp",
+"w": 720,
+"h": 708,
+"sku": "BC-AGS-151507"
+}
+},
+"boxco_s|80x250x85": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-082508.webp",
+"w": 631,
+"h": 720,
+"sku": "BC-AGS-082508"
+}
+},
+"boxco_s|160x160x70": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-161607.webp",
+"w": 720,
+"h": 682,
+"sku": "BC-AGS-161607"
+}
+},
+"boxco_s|125x175x100": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-121710.webp",
+"w": 708,
+"h": 720,
+"sku": "BC-AGS-121710"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATS-121710.webp",
+"w": 712,
+"h": 720,
+"sku": "BC-ATS-121710"
+}
+},
+"boxco_s|150x150x100": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-151510.webp",
+"w": 694,
+"h": 720,
+"sku": "BC-AGS-151510"
+}
+},
+"boxco_s|150x200x75": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-152007.webp",
+"w": 720,
+"h": 708,
+"sku": "BC-AGS-152007"
+}
+},
+"boxco_s|140x170x95": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-141709.webp",
+"w": 695,
+"h": 720,
+"sku": "BC-AGS-141709"
+}
+},
+"boxco_s|150x200x100": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-152010.webp",
+"w": 720,
+"h": 681,
+"sku": "BC-AGS-152010"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATS-152010.webp",
+"w": 720,
+"h": 684,
+"sku": "BC-ATS-152010"
+}
+},
+"boxco_s|140x230x95": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-142309.webp",
+"w": 682,
+"h": 720,
+"sku": "BC-AGS-142309"
+}
+},
+"boxco_s|150x250x100": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-152510.webp",
+"w": 716,
+"h": 720,
+"sku": "BC-AGS-152510"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATS-152510.webp",
+"w": 720,
+"h": 670,
+"sku": "BC-ATS-152510"
+}
+},
+"boxco_s|150x200x130": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-152013.webp",
+"w": 670,
+"h": 720,
+"sku": "BC-AGS-152013"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATS-152013.webp",
+"w": 709,
+"h": 720,
+"sku": "BC-ATS-152013"
+}
+},
+"boxco_s|200x200x100": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-202010.webp",
+"w": 720,
+"h": 689,
+"sku": "BC-AGS-202010"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATS-202010.webp",
+"w": 720,
+"h": 699,
+"sku": "BC-ATS-202010"
+}
+},
+"boxco_s|190x190x130": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-191913.webp",
+"w": 701,
+"h": 720,
+"sku": "BC-AGS-191913"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATS-191913.webp",
+"w": 720,
+"h": 704,
+"sku": "BC-ATS-191913"
+}
+},
+"boxco_s|150x200x160": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-152016.webp",
+"w": 625,
+"h": 720,
+"sku": "BC-AGS-152016"
+}
+},
+"boxco_s|150x250x130": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-152513.webp",
+"w": 720,
+"h": 690,
+"sku": "BC-AGS-152513"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATS-152513.webp",
+"w": 720,
+"h": 710,
+"sku": "BC-ATS-152513"
+}
+},
+"boxco_s|250x150x130": {
+"grey": {
+"file": "assets/v2/photos/BC-CGS-152513.webp",
+"w": 720,
+"h": 690,
+"sku": "BC-CGS-152513"
+}
+},
+"boxco_s|200x200x130": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-202013.webp",
+"w": 716,
+"h": 720,
+"sku": "BC-AGS-202013"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATS-202013.webp",
+"w": 706,
+"h": 720,
+"sku": "BC-ATS-202013"
+}
+},
+"boxco_s|200x200x160": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-202016.webp",
+"w": 674,
+"h": 720,
+"sku": "BC-AGS-202016"
+}
+},
+"boxco_s|190x280x130": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-192813.webp",
+"w": 720,
+"h": 684,
+"sku": "BC-AGS-192813"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATS-192813.webp",
+"w": 720,
+"h": 682,
+"sku": "BC-ATS-192813"
+}
+},
+"boxco_s|190x380x130": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-193813.webp",
+"w": 720,
+"h": 683,
+"sku": "BC-AGS-193813"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATS-193813.webp",
+"w": 720,
+"h": 670,
+"sku": "BC-ATS-193813"
+}
+},
+"boxco_s|190x280x180": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-192818.webp",
+"w": 704,
+"h": 720,
+"sku": "BC-AGS-192818"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATS-192818.webp",
+"w": 669,
+"h": 720,
+"sku": "BC-ATS-192818"
+}
+},
+"boxco_s|280x280x130": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-282813.webp",
+"w": 720,
+"h": 660,
+"sku": "BC-AGS-282813"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATS-282813.webp",
+"w": 720,
+"h": 674,
+"sku": "BC-ATS-282813"
+}
+},
+"boxco_s|280x340x130": {
+"drawing": {
+"file": "assets/v2/drawings/BC-AGS-283413.png",
+"w": 695,
+"h": 345,
+"sku": "BC-AGS-283413"
+}
+},
+"boxco_s|190x380x180": {
+"transparent": {
+"file": "assets/v2/photos/BC-ATS-193818.webp",
+"w": 720,
+"h": 693,
+"sku": "BC-ATS-193818"
+}
+},
+"boxco_s|280x380x130": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-283813.webp",
+"w": 720,
+"h": 612,
+"sku": "BC-AGS-283813"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATS-283813.webp",
+"w": 720,
+"h": 635,
+"sku": "BC-ATS-283813"
+}
+},
+"boxco_s|280x380x180": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-283818.webp",
+"w": 720,
+"h": 664,
+"sku": "BC-AGS-283818"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATS-283818.webp",
+"w": 720,
+"h": 700,
+"sku": "BC-ATS-283818"
+}
+},
+"boxco_s|280x560x130": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-285613.webp",
+"w": 720,
+"h": 605,
+"sku": "BC-AGS-285613"
+}
+},
+"boxco_s|330x430x180": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-334318.webp",
+"w": 720,
+"h": 651,
+"sku": "BC-AGS-334318"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATS-334318.webp",
+"w": 720,
+"h": 700,
+"sku": "BC-ATS-334318"
+}
+},
+"boxco_s|380x560x180": {
+"grey": {
+"file": "assets/v2/photos/BC-AGS-385618.webp",
+"w": 720,
+"h": 637,
+"sku": "BC-AGS-385618"
+}
+},
+"boxco_m|80x130x35": {
+"grey": {
+"file": "assets/v2/photos/BC-AGM-081303.webp",
+"w": 720,
+"h": 631,
+"sku": "BC-AGM-081303"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-CTM-081303.webp",
+"w": 720,
+"h": 668,
+"sku": "BC-CTM-081303"
+}
+},
+"boxco_m|130x130x35": {
+"grey": {
+"file": "assets/v2/photos/BC-AGM-131303.webp",
+"w": 720,
+"h": 621,
+"sku": "BC-AGM-131303"
+}
+},
+"boxco_m|80x130x60": {
+"grey": {
+"file": "assets/v2/photos/BC-AGM-081306.webp",
+"w": 720,
+"h": 652,
+"sku": "BC-AGM-081306"
+}
+},
+"boxco_m|80x130x75": {
+"grey": {
+"file": "assets/v2/photos/BC-AGM-081307.webp",
+"w": 711,
+"h": 720,
+"sku": "BC-AGM-081307"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATM-081307.webp",
+"w": 701,
+"h": 720,
+"sku": "BC-ATM-081307"
+}
+},
+"boxco_m|130x180x35": {
+"grey": {
+"file": "assets/v2/photos/BC-AGM-131803.webp",
+"w": 720,
+"h": 586,
+"sku": "BC-AGM-131803"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATM-131803.webp",
+"w": 720,
+"h": 588,
+"sku": "BC-ATM-131803"
+}
+},
+"boxco_m|80x130x85": {
+"grey": {
+"file": "assets/v2/photos/BC-AGM-081308.webp",
+"w": 711,
+"h": 720,
+"sku": "BC-AGM-081308"
+}
+},
+"boxco_m|130x130x60": {
+"grey": {
+"file": "assets/v2/photos/BC-AGM-131306.webp",
+"w": 720,
+"h": 683,
+"sku": "BC-AGM-131306"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATM-131306.webp",
+"w": 720,
+"h": 695,
+"sku": "BC-ATM-131306"
+}
+},
+"boxco_m|80x130x100": {
+"grey": {
+"file": "assets/v2/photos/BC-AGM-081310.webp",
+"w": 607,
+"h": 720,
+"sku": "BC-AGM-081310"
+}
+},
+"boxco_m|80x130x125": {
+"grey": {
+"file": "assets/v2/photos/BC-AGM-081312.webp",
+"w": 607,
+"h": 720,
+"sku": "BC-AGM-081312"
+}
+},
+"boxco_m|130x180x60": {
+"grey": {
+"file": "assets/v2/photos/BC-AGM-131806.webp",
+"w": 720,
+"h": 632,
+"sku": "BC-AGM-131806"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATM-131806.webp",
+"w": 720,
+"h": 650,
+"sku": "BC-ATM-131806"
+}
+},
+"boxco_m|150x180x60": {
+"grey": {
+"file": "assets/v2/photos/BC-AGM-151806.webp",
+"w": 720,
+"h": 632,
+"sku": "BC-AGM-151806"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATM-151806.webp",
+"w": 720,
+"h": 611,
+"sku": "BC-ATM-151806"
+}
+},
+"boxco_m|180x180x60": {
+"grey": {
+"file": "assets/v2/photos/BC-AGM-181806.webp",
+"w": 720,
+"h": 626,
+"sku": "BC-AGM-181806"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATM-181806.webp",
+"w": 720,
+"h": 655,
+"sku": "BC-ATM-181806"
+}
+},
+"boxco_m|180x180x75": {
+"grey": {
+"file": "assets/v2/photos/BC-AGM-181807.webp",
+"w": 720,
+"h": 657,
+"sku": "BC-AGM-181807"
+}
+},
+"boxco_m|180x180x100": {
+"grey": {
+"file": "assets/v2/photos/BC-AGM-181810.webp",
+"w": 720,
+"h": 698,
+"sku": "BC-AGM-181810"
+}
+},
+"boxco_m|180x255x75": {
+"grey": {
+"file": "assets/v2/photos/BC-AGM-182507.webp",
+"w": 720,
+"h": 609,
+"sku": "BC-AGM-182507"
+}
+},
+"boxco_m|180x180x125": {
+"grey": {
+"file": "assets/v2/photos/BC-AGM-181812.webp",
+"w": 720,
+"h": 698,
+"sku": "BC-AGM-181812"
+}
+},
+"boxco_m|180x255x100": {
+"grey": {
+"file": "assets/v2/photos/BC-AGM-182510.webp",
+"w": 720,
+"h": 632,
+"sku": "BC-AGM-182510"
+}
+},
+"boxco_m|180x255x125": {
+"grey": {
+"file": "assets/v2/photos/BC-AGM-182512.webp",
+"w": 720,
+"h": 675,
+"sku": "BC-AGM-182512"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATM-182512.webp",
+"w": 720,
+"h": 684,
+"sku": "BC-ATM-182512"
+}
+},
+"boxco_p|90x120x70": {
+"transparent": {
+"file": "assets/v2/photos/BC-ATP-091207.webp",
+"w": 719,
+"h": 720,
+"sku": "BC-ATP-091207"
+}
+},
+"boxco_p|90x120x85": {
+"drawing": {
+"file": "assets/v2/drawings/BC-AGP-091208.png",
+"w": 656,
+"h": 451,
+"sku": "BC-AGP-091208"
+}
+},
+"boxco_p|100x150x70": {
+"drawing": {
+"file": "assets/v2/drawings/BC-AGP-101507.png",
+"w": 900,
+"h": 417,
+"sku": "BC-AGP-101507"
+}
+},
+"boxco_p|100x150x85": {
+"drawing": {
+"file": "assets/v2/drawings/BC-AGP-101508.png",
+"w": 804,
+"h": 377,
+"sku": "BC-AGP-101508"
+}
+},
+"boxco_p|110x210x75": {
+"drawing": {
+"file": "assets/v2/drawings/BC-AGP-112107.png",
+"w": 900,
+"h": 324,
+"sku": "BC-AGP-112107"
+}
+},
+"boxco_p|135x155x85": {
+"drawing": {
+"file": "assets/v2/drawings/BC-AGP-131508.png",
+"w": 897,
+"h": 482,
+"sku": "BC-AGP-131508"
+}
+},
+"boxco_p|150x150x90": {
+"grey": {
+"file": "assets/v2/photos/BC-AGP-151509.webp",
+"w": 720,
+"h": 650,
+"sku": "BC-AGP-151509"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATP-151509.webp",
+"w": 720,
+"h": 659,
+"sku": "BC-ATP-151509"
+}
+},
+"boxco_p|135x185x85": {
+"grey": {
+"file": "assets/v2/photos/BC-AGP-131808.webp",
+"w": 720,
+"h": 609,
+"sku": "BC-AGP-131808"
+}
+},
+"boxco_p|110x260x75": {
+"drawing": {
+"file": "assets/v2/drawings/BC-AGP-112607.png",
+"w": 900,
+"h": 267,
+"sku": "BC-AGP-112607"
+}
+},
+"boxco_p|110x210x100": {
+"drawing": {
+"file": "assets/v2/drawings/BC-AGP-112110.png",
+"w": 900,
+"h": 426,
+"sku": "BC-AGP-112110"
+}
+},
+"boxco_p|135x185x100": {
+"grey": {
+"file": "assets/v2/photos/BC-AGP-131810.webp",
+"w": 720,
+"h": 646,
+"sku": "BC-AGP-131810"
+}
+},
+"boxco_p|150x150x120": {
+"grey": {
+"file": "assets/v2/photos/BC-AGP-151512.webp",
+"w": 720,
+"h": 714,
+"sku": "BC-AGP-151512"
+}
+},
+"boxco_p|110x260x100": {
+"drawing": {
+"file": "assets/v2/drawings/BC-AGP-112610.png",
+"w": 900,
+"h": 350,
+"sku": "BC-AGP-112610"
+}
+},
+"boxco_p|160x210x100": {
+"transparent": {
+"file": "assets/v2/photos/BC-ATP-162110.webp",
+"w": 720,
+"h": 619,
+"sku": "BC-ATP-162110"
+}
+},
+"boxco_p|170x220x100": {
+"grey": {
+"file": "assets/v2/photos/BC-AGP-172210.webp",
+"w": 720,
+"h": 604,
+"sku": "BC-AGP-172210"
+}
+},
+"boxco_p|170x220x110": {
+"grey": {
+"file": "assets/v2/photos/BC-AGP-172211.webp",
+"w": 720,
+"h": 645,
+"sku": "BC-AGP-172211"
+}
+},
+"boxco_p|160x260x100": {
+"grey": {
+"file": "assets/v2/photos/BC-AGP-162610.webp",
+"w": 720,
+"h": 617,
+"sku": "BC-AGP-162610"
+}
+},
+"boxco_p|160x210x130": {
+"grey": {
+"file": "assets/v2/photos/BC-AGP-162113.webp",
+"w": 720,
+"h": 672,
+"sku": "BC-AGP-162113"
+}
+},
+"boxco_p|210x210x100": {
+"grey": {
+"file": "assets/v2/photos/BC-AGP-212110.webp",
+"w": 720,
+"h": 618,
+"sku": "BC-AGP-212110"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATP-212110.webp",
+"w": 720,
+"h": 657,
+"sku": "BC-ATP-212110"
+}
+},
+"boxco_p|170x270x110": {
+"transparent": {
+"file": "assets/v2/photos/BC-ATP-172711.webp",
+"w": 720,
+"h": 677,
+"sku": "BC-ATP-172711"
+}
+},
+"boxco_p|190x280x100": {
+"grey": {
+"file": "assets/v2/photos/BC-AGP-192810.webp",
+"w": 720,
+"h": 613,
+"sku": "BC-AGP-192810"
+}
+},
+"boxco_p|160x260x130": {
+"grey": {
+"file": "assets/v2/photos/BC-AGP-162613.webp",
+"w": 720,
+"h": 617,
+"sku": "BC-AGP-162613"
+}
+},
+"boxco_p|210x210x130": {
+"grey": {
+"file": "assets/v2/photos/BC-AGP-212113.webp",
+"w": 720,
+"h": 677,
+"sku": "BC-AGP-212113"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATP-212113.webp",
+"w": 720,
+"h": 706,
+"sku": "BC-ATP-212113"
+}
+},
+"boxco_p|190x280x140": {
+"grey": {
+"file": "assets/v2/photos/BC-AGP-192814.webp",
+"w": 720,
+"h": 655,
+"sku": "BC-AGP-192814"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATP-192814.webp",
+"w": 720,
+"h": 686,
+"sku": "BC-ATP-192814"
+}
+},
+"boxco_p|200x300x130": {
+"grey": {
+"file": "assets/v2/photos/BC-AGP-203013.webp",
+"w": 720,
+"h": 651,
+"sku": "BC-AGP-203013"
+}
+},
+"boxco_p|200x300x150": {
+"grey": {
+"file": "assets/v2/photos/BC-AGP-203015.webp",
+"w": 720,
+"h": 651,
+"sku": "BC-AGP-203015"
+}
+},
+"boxco_p|280x280x130": {
+"grey": {
+"file": "assets/v2/photos/BC-AGP-282813.webp",
+"w": 720,
+"h": 618,
+"sku": "BC-AGP-282813"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATP-282813.webp",
+"w": 720,
+"h": 659,
+"sku": "BC-ATP-282813"
+}
+},
+"boxco_p|200x300x180": {
+"grey": {
+"file": "assets/v2/photos/BC-AGP-203018.webp",
+"w": 720,
+"h": 675,
+"sku": "BC-AGP-203018"
+}
+},
+"boxco_p|250x350x150": {
+"grey": {
+"file": "assets/v2/photos/BC-AGP-253515.webp",
+"w": 720,
+"h": 650,
+"sku": "BC-AGP-253515"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATP-253515.webp",
+"w": 720,
+"h": 621,
+"sku": "BC-ATP-253515"
+}
+},
+"boxco_p|300x300x150": {
+"grey": {
+"file": "assets/v2/photos/BC-AGP-303015.webp",
+"w": 720,
+"h": 663,
+"sku": "BC-AGP-303015"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATP-303015.webp",
+"w": 720,
+"h": 659,
+"sku": "BC-ATP-303015"
+}
+},
+"boxco_p|280x380x130": {
+"grey": {
+"file": "assets/v2/photos/BC-AGP-283813.webp",
+"w": 720,
+"h": 599,
+"sku": "BC-AGP-283813"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATP-283813.webp",
+"w": 720,
+"h": 555,
+"sku": "BC-ATP-283813"
+}
+},
+"boxco_p|300x400x120": {
+"grey": {
+"file": "assets/v2/photos/BC-AGP-304012.webp",
+"w": 720,
+"h": 582,
+"sku": "BC-AGP-304012"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATP-304012.webp",
+"w": 720,
+"h": 597,
+"sku": "BC-ATP-304012"
+}
+},
+"boxco_p|250x350x180": {
+"grey": {
+"file": "assets/v2/photos/BC-AGP-253518.webp",
+"w": 720,
+"h": 650,
+"sku": "BC-AGP-253518"
+}
+},
+"boxco_p|300x300x180": {
+"grey": {
+"file": "assets/v2/photos/BC-AGP-303018.webp",
+"w": 720,
+"h": 663,
+"sku": "BC-AGP-303018"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATP-303018.webp",
+"w": 720,
+"h": 659,
+"sku": "BC-ATP-303018"
+}
+},
+"boxco_p|300x400x150": {
+"grey": {
+"file": "assets/v2/photos/BC-AGP-304015.webp",
+"w": 720,
+"h": 582,
+"sku": "BC-AGP-304015"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATP-304015.webp",
+"w": 720,
+"h": 634,
+"sku": "BC-ATP-304015"
+}
+},
+"boxco_p|350x350x150": {
+"grey": {
+"file": "assets/v2/photos/BC-AGP-353515.webp",
+"w": 720,
+"h": 616,
+"sku": "BC-AGP-353515"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATP-353515.webp",
+"w": 720,
+"h": 639,
+"sku": "BC-ATP-353515"
+}
+},
+"boxco_p|350x450x120": {
+"drawing": {
+"file": "assets/v2/drawings/BC-AGP-354512.png",
+"w": 900,
+"h": 249,
+"sku": "BC-AGP-354512"
+}
+},
+"boxco_p|300x400x180": {
+"grey": {
+"file": "assets/v2/photos/BC-AGP-304018.webp",
+"w": 720,
+"h": 649,
+"sku": "BC-AGP-304018"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATP-304018.webp",
+"w": 720,
+"h": 622,
+"sku": "BC-ATP-304018"
+}
+},
+"boxco_p|350x350x180": {
+"grey": {
+"file": "assets/v2/photos/BC-AGP-353518.webp",
+"w": 720,
+"h": 616,
+"sku": "BC-AGP-353518"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATP-353518.webp",
+"w": 720,
+"h": 659,
+"sku": "BC-ATP-353518"
+}
+},
+"boxco_p|350x450x160": {
+"drawing": {
+"file": "assets/v2/drawings/BC-AGP-354516.png",
+"w": 900,
+"h": 326,
+"sku": "BC-AGP-354516"
+}
+},
+"boxco_p|350x450x200": {
+"grey": {
+"file": "assets/v2/photos/BC-AGP-354520.webp",
+"w": 720,
+"h": 624,
+"sku": "BC-AGP-354520"
+}
+},
+"boxco_p|400x500x160": {
+"drawing": {
+"file": "assets/v2/drawings/BC-AGP-405016.png",
+"w": 900,
+"h": 296,
+"sku": "BC-AGP-405016"
+}
+},
+"boxco_p|400x500x200": {
+"drawing": {
+"file": "assets/v2/drawings/BC-AGP-405020.png",
+"w": 900,
+"h": 365,
+"sku": "BC-AGP-405020"
+}
+},
+"boxco_p|400x600x180": {
+"drawing": {
+"file": "assets/v2/drawings/BC-AGP-406018.png",
+"w": 900,
+"h": 277,
+"sku": "BC-AGP-406018"
+}
+},
+"boxco_p|400x600x230": {
+"drawing": {
+"file": "assets/v2/drawings/BC-AGP-406023.png",
+"w": 900,
+"h": 349,
+"sku": "BC-AGP-406023"
+}
+},
+"boxco_p|530x630x185": {
+"drawing": {
+"file": "assets/v2/drawings/BC-AGP-506018.png",
+"w": 900,
+"h": 273,
+"sku": "BC-AGP-506018"
+}
+},
+"boxco_p|530x730x185": {
+"drawing": {
+"file": "assets/v2/drawings/BC-AGP-507018.png",
+"w": 900,
+"h": 236,
+"sku": "BC-AGP-507018"
+}
+},
+"boxco_p|530x630x255": {
+"drawing": {
+"file": "assets/v2/drawings/BC-AGP-506025.png",
+"w": 814,
+"h": 338,
+"sku": "BC-AGP-506025"
+}
+},
+"boxco_p|630x830x185": {
+"drawing": {
+"file": "assets/v2/drawings/BC-AGP-608018.png",
+"w": 900,
+"h": 211,
+"sku": "BC-AGP-608018"
+}
+},
+"boxco_p|530x730x255": {
+"drawing": {
+"file": "assets/v2/drawings/BC-AGP-507025.png",
+"w": 900,
+"h": 320,
+"sku": "BC-AGP-507025"
+}
+},
+"boxco_p|630x830x285": {
+"grey": {
+"file": "assets/v2/photos/BC-AGP-608028.webp",
+"w": 720,
+"h": 649,
+"sku": "BC-AGP-608028"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATP-608028.webp",
+"w": 720,
+"h": 634,
+"sku": "BC-ATP-608028"
+}
+},
+"boxco_p|830x630x285": {
+"grey": {
+"file": "assets/v2/photos/BC-CGP-608028.webp",
+"w": 720,
+"h": 649,
+"sku": "BC-CGP-608028"
+}
+},
+"boxco_p|1010x810x350": {
+"grey": {
+"file": "assets/v2/photos/BC-CGP-8010035.webp",
+"w": 720,
+"h": 649,
+"sku": "BC-CGP-8010035"
+}
+},
+"boxco_p|1010x1210x350": {
+"grey": {
+"file": "assets/v2/photos/BC-CGP-10012035.webp",
+"w": 720,
+"h": 649,
+"sku": "BC-CGP-10012035"
+}
+},
+"boxco_q|100x150x90": {
+"grey": {
+"file": "assets/v2/photos/BC-AGQ-101509G.webp",
+"w": 720,
+"h": 688,
+"sku": "BC-AGQ-101509G"
+}
+},
+"boxco_q|150x150x90": {
+"grey": {
+"file": "assets/v2/photos/BC-AGQ-151509G.webp",
+"w": 720,
+"h": 696,
+"sku": "BC-AGQ-151509G"
+}
+},
+"boxco_q|150x150x120": {
+"grey": {
+"file": "assets/v2/photos/BC-AGQ-151512G.webp",
+"w": 697,
+"h": 720,
+"sku": "BC-AGQ-151512G"
+}
+},
+"boxco_q|160x210x100": {
+"grey": {
+"file": "assets/v2/photos/BC-AGQ-162110G.webp",
+"w": 720,
+"h": 657,
+"sku": "BC-AGQ-162110G"
+}
+},
+"boxco_q|160x210x130": {
+"grey": {
+"file": "assets/v2/photos/BC-AGQ-162113G.webp",
+"w": 720,
+"h": 671,
+"sku": "BC-AGQ-162113G"
+}
+},
+"boxco_q|210x210x130": {
+"grey": {
+"file": "assets/v2/photos/BC-AGQ-212113G.webp",
+"w": 720,
+"h": 623,
+"sku": "BC-AGQ-212113G"
+}
+},
+"boxco_q|200x300x130": {
+"grey": {
+"file": "assets/v2/photos/BC-AGQ-203013G.webp",
+"w": 720,
+"h": 624,
+"sku": "BC-AGQ-203013G"
+}
+},
+"boxco_q|200x300x140": {
+"grey": {
+"file": "assets/v2/photos/BC-AGQ-203014G.webp",
+"w": 720,
+"h": 614,
+"sku": "BC-AGQ-203014G"
+}
+},
+"boxco_q|200x300x150": {
+"grey": {
+"file": "assets/v2/photos/BC-AGQ-203015G.webp",
+"w": 720,
+"h": 655,
+"sku": "BC-AGQ-203015G"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATQ-203015.webp",
+"w": 720,
+"h": 667,
+"sku": "BC-ATQ-203015"
+}
+},
+"boxco_q|200x300x180": {
+"grey": {
+"file": "assets/v2/photos/BC-AGQ-203018G.webp",
+"w": 720,
+"h": 679,
+"sku": "BC-AGQ-203018G"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATQ-203018.webp",
+"w": 720,
+"h": 703,
+"sku": "BC-ATQ-203018"
+}
+},
+"boxco_q|250x350x160": {
+"grey": {
+"file": "assets/v2/photos/BC-AGQ-253516G.webp",
+"w": 720,
+"h": 629,
+"sku": "BC-AGQ-253516G"
+}
+},
+"boxco_q|300x300x160": {
+"drawing": {
+"file": "assets/v2/drawings/BC-AGQ-303016G.png",
+"w": 770,
+"h": 485,
+"sku": "BC-AGQ-303016G"
+}
+},
+"boxco_q|300x400x150": {
+"grey": {
+"file": "assets/v2/photos/BC-AGQ-304015G.webp",
+"w": 720,
+"h": 638,
+"sku": "BC-AGQ-304015G"
+}
+},
+"boxco_q|300x400x160": {
+"grey": {
+"file": "assets/v2/photos/BC-AGQ-304016G.webp",
+"w": 720,
+"h": 638,
+"sku": "BC-AGQ-304016G"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATQ-304016.webp",
+"w": 720,
+"h": 640,
+"sku": "BC-ATQ-304016"
+}
+},
+"boxco_q|300x400x180": {
+"grey": {
+"file": "assets/v2/photos/BC-AGQ-304018G.webp",
+"w": 720,
+"h": 614,
+"sku": "BC-AGQ-304018G"
+},
+"transparent": {
+"file": "assets/v2/photos/BC-ATQ-304018.webp",
+"w": 720,
+"h": 640,
+"sku": "BC-ATQ-304018"
+}
+},
+"boxco_q|350x450x200": {
+"grey": {
+"file": "assets/v2/photos/BC-AGQ-354520G.webp",
+"w": 720,
+"h": 638,
+"sku": "BC-AGQ-354520G"
+}
+},
+"boxco_q|400x500x160": {
+"grey": {
+"file": "assets/v2/photos/BC-AGQ-405016G.webp",
+"w": 720,
+"h": 601,
+"sku": "BC-AGQ-405016G"
+}
+},
+"boxco_q|400x500x200": {
+"grey": {
+"file": "assets/v2/photos/BC-AGQ-405020G.webp",
+"w": 720,
+"h": 612,
+"sku": "BC-AGQ-405020G"
+}
+}
+}
+}
