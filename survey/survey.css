@@ -317,6 +317,23 @@
 .bx-survey .sv-q4-dims { font-size: 20px; font-weight: 600; color: var(--deep); font-variant-numeric: tabular-nums; }
 .bx-survey .sv-q4-dims small { font-size: 15px; font-weight: 500; color: var(--muted); }
 .bx-survey .sv-q4-sku { font-size: 15px; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* SKU and dimensions never break inside; a narrow row moves the SKU under the dimensions */
+.bx-survey .sv-q4-cap { flex-wrap: wrap; row-gap: 2px; }
+.bx-survey .sv-q4-dims, .bx-survey .sv-q4-sku, .bx-survey .bx-hero-sku { white-space: nowrap; }
+/* Q4 + end screen photo: the whole PIM photo, no crop (contain, centred), like the Q3 photo.
+   Overrides design C's .bx-photo img crop (108% width, shifted up), which cut the logo band in half. */
+.bx-survey #sv-q4-img img, .bx-survey #sv-end-img img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: 100%; aspect-ratio: auto; transform: none; object-fit: contain; object-position: center; }
+/* same mask as the Q3 photo: hides only the SKU text baked in at the bottom right (often another box's SKU) */
+.bx-survey #sv-q4-img img, .bx-survey #sv-end-img img {
+  -webkit-mask-image: linear-gradient(#000, #000), radial-gradient(40% 9% at 75% 95%, #000 72%, transparent 100%);
+  -webkit-mask-composite: xor;
+  mask-image: linear-gradient(#000, #000), radial-gradient(40% 9% at 75% 95%, #000 72%, transparent 100%);
+  mask-composite: exclude;
+  /* the img box is 4:3 and the square photo is centred in it: fit the oval layer to the photo square */
+  -webkit-mask-size: 100% 100%, 75% 100%; mask-size: 100% 100%, 75% 100%;
+  -webkit-mask-position: 0 0, center; mask-position: 0 0, center;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+}
 .bx-survey .sv-q4-opts { display: grid; gap: 36px; }
 
 /* Your box */
